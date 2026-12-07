@@ -1,0 +1,33 @@
+station_id,station_name,region,latitude,longitude,depth_m,dominant_seagrass,seagrass_area_m2,habitat_continuity_idx,pinna_count,juvenile_ratio,blue_carbon_tco2_yr,anchoring_pressure_idx,anthropogenic_mortality_risk
+ST-01,Erdek - Ocaklar Cove,erdek_bay,40.443,27.772,4.39,posidonia_oceanica,14393.6,83.8,142,0.596,7.403,77.0,0.258
+ST-02,Erdek - Narli Shallows,erdek_bay,40.478,27.688,5.18,mixed_seagrass,11584.5,76.1,116,0.604,4.401,61.8,0.217
+ST-03,Erdek - West Bay,erdek_bay,40.398,27.782,3.5,cymodocea_nodosa,8725.3,67.7,93,0.54,2.128,80.6,0.268
+ST-04,Erdek - Tavsan Island,erdek_bay,40.376,27.774,6.03,posidonia_oceanica,13002.2,86.3,140,0.583,6.759,54.3,0.197
+ST-05,Erdek - Duzler Coast,erdek_bay,40.378,27.848,3.99,mixed_seagrass,7321.5,63.8,81,0.554,2.63,68.7,0.236
+ST-06,Erdek - Kyzikos Outer Sand,erdek_bay,40.388,27.832,7.4,bare_sand,0.0,20.3,157,0.536,0.007,67.1,0.231
+ST-07,Kapidag - Ilhanlar Bay,kapidag_peninsula,40.495,27.756,5.28,posidonia_oceanica,15767.2,90.9,155,0.477,8.356,24.6,0.117
+ST-08,Kapidag - Turankoy Cove,kapidag_peninsula,40.52,27.845,5.03,posidonia_oceanica,14336.4,87.1,132,0.445,7.477,35.7,0.146
+ST-09,Kapidag - Ormanli Reef,kapidag_peninsula,40.526,27.912,6.05,mixed_seagrass,13489.1,84.2,108,0.451,5.307,22.5,0.111
+ST-10,Kapidag - Ballipinar East,kapidag_peninsula,40.503,27.986,4.22,cymodocea_nodosa,10041.3,80.4,89,0.446,2.591,29.8,0.13
+ST-11,Marmara Island - Cinarli,marmara_island,40.606,27.551,5.73,posidonia_oceanica,18567.8,92.9,172,0.495,9.92,28.3,0.126
+ST-12,Marmara Island - Saraylar North,marmara_island,40.668,27.668,6.84,posidonia_oceanica,15710.8,86.0,135,0.419,8.158,35.7,0.146
+ST-13,Marmara Island - Asmali Cove,marmara_island,40.618,27.724,5.14,mixed_seagrass,12925.9,82.7,108,0.442,5.053,29.8,0.13
+ST-14,Marmara Island - Topagac Bay,marmara_island,40.588,27.666,4.71,posidonia_oceanica,13894.4,82.4,121,0.483,7.105,45.8,0.174
+ST-15,Avsa - Yigitler Bay,avsa_island,40.511,27.517,4.17,posidonia_oceanica,9898.6,70.0,96,0.496,4.79,89.1,0.291
+ST-16,Avsa - Altinkum Cove,avsa_island,40.495,27.503,3.9,mixed_seagrass,8528.7,66.0,81,0.522,3.095,90.7,0.295
+ST-17,Avsa - Cinar Anchor Zone,avsa_island,40.497,27.479,6.6,bare_sand,0.0,15.3,126,0.438,0.007,83.9,0.277
+ST-18,Pasalimani - Poyrazli Cove,pasalimani_island,40.496,27.638,5.39,posidonia_oceanica,12390.0,82.8,107,0.469,6.346,38.3,0.154
+ST-19,Pasalimani - Harmanli Bay,pasalimani_island,40.478,27.612,4.26,mixed_seagrass,9143.1,75.0,86,0.468,3.456,46.0,0.174
+ST-20,Pasalimani - Tuzla Bay,pasalimani_island,40.502,27.604,3.46,cymodocea_nodosa,7874.1,72.4,76,0.509,1.961,49.8,0.184
+ST-21,Tuzla - Mercan Pocket,tuzla_coast,40.812,29.295,2.77,cymodocea_nodosa,86.0,42.4,27,0.387,0.019,89.7,0.292
+ST-22,Tuzla - Kamil Abduc Pocket,tuzla_coast,40.818,29.279,2.22,cymodocea_nodosa,64.0,37.1,21,0.364,0.013,82.2,0.272
+ST-23,Tuzla - Cape Shelter Pocket,tuzla_coast,40.806,29.314,2.97,cymodocea_nodosa,97.4,46.4,31,0.391,0.021,80.2,0.267
+ST-24,Princes' Islands - Burgazada Kalpazankaya,princes_islands,40.879,29.055,5.62,mixed_seagrass,7184.7,59.4,68,0.4,2.528,84.9,0.279
+ST-25,Princes' Islands - Heybeliada Cam Limani,princes_islands,40.869,29.088,6.11,posidonia_oceanica,8674.0,61.9,77,0.421,4.043,90.8,0.295
+ST-26,Princes' Islands - Buyukada Yorukali Sand,princes_islands,40.858,29.109,7.35,bare_sand,0.0,11.6,127,0.336,0.007,91.6,0.297
+ST-27,Armutlu - Bozburun Shallows,armutlu_gemlik,40.525,28.782,4.54,cymodocea_nodosa,6099.4,54.9,59,0.449,1.399,64.9,0.225
+ST-28,Armutlu - Fistikli Cove,armutlu_gemlik,40.483,28.868,5.19,mixed_seagrass,6765.8,61.1,61,0.452,2.399,61.7,0.216
+ST-29,Gemlik - Narli Outer Sand,armutlu_gemlik,40.468,28.994,7.7,bare_sand,0.0,13.6,96,0.398,0.007,75.5,0.254
+ST-30,Canakkale Transition - Gelibolu North,canakkale_transition,40.432,26.72,6.25,posidonia_oceanica,15828.5,87.8,137,0.502,8.28,33.2,0.14
+ST-31,Canakkale Transition - Sarkoy Coast,canakkale_transition,40.608,27.115,5.55,mixed_seagrass,12285.4,80.0,102,0.506,4.746,50.2,0.186
+ST-32,Canakkale Transition - Karabiga Shallows,canakkale_transition,40.405,27.315,5.21,posidonia_oceanica,13104.0,84.4,115,0.484,6.756,41.8,0.163
