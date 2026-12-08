@@ -13,7 +13,8 @@ PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 SYNTHETIC_DATA_DIR: Path = PROJECT_ROOT / "data" / "synthetic"
 
 DEFAULT_SEED: int = 42
-APPROX_EUR_TO_TL: float = 38.0
+# Approximate December 2026 reference exchange rate (1 EUR ~= 55.5 TL) for international readers.
+APPROX_EUR_TO_TL: float = 55.5
 
 
 @dataclass(frozen=True)
