@@ -1,8 +1,8 @@
 # Marmara Pina DSS
 
-**Bilingual (`TR | EN`) geospatial decision support and mathematical optimization system for *Pinna nobilis* and seagrass meadow conservation in the Sea of Marmara.**
+**Bilingual (`TR / EN`) geospatial decision support and mathematical optimization system for *Pinna nobilis* and seagrass meadow conservation in the Sea of Marmara.**
 
-🇹🇷 Türkçe dokümantasyon için: [README.tr.md](README.tr.md)
+Türkçe dokümantasyon için: [README.tr.md](README.tr.md)
 
 [![Live Demo](https://img.shields.io/badge/Streamlit_Cloud-Live_Demo-0D9488?style=flat-square&logo=streamlit&logoColor=white)](https://marmara-pina-dss.streamlit.app/)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
@@ -36,7 +36,7 @@ All geospatial computations run via great-circle **Haversine** distances and a S
 
 ## Technical & Mathematical Summary of the 3 Modules
 
-### Module 1 — Conservation Priority (`src/models/mcdm.py`)
+### Module 1 - Conservation Priority (`src/models/mcdm.py`)
 
 Scores 32 coastal monitoring stations across four criteria ($j \in \{1,2,3,4\}$):
 
@@ -70,7 +70,7 @@ Module 1 also includes one-at-a-time **Weight Sensitivity Analysis** across $w \
 
 ---
 
-### Module 2 — Eco-Mooring Placement (`src/models/eco_mooring.py`)
+### Module 2 - Eco-Mooring Placement (`src/models/eco_mooring.py`)
 
 Solves a **Maximal Covering Location Problem (MCLP)** with pairwise minimum swing-spacing conflict constraints ($d_{\min}$) to exact optimality (`gapRel = 0.0`) using **PuLP / COIN-OR CBC**.
 
@@ -94,7 +94,7 @@ A tiny secondary penalty $\varepsilon_{\text{cost}} = (10^{-4} \min_{w_i > 0} w_
 
 ---
 
-### Module 3 — Conservation & Restoration Portfolio (`src/models/portfolio.py`)
+### Module 3 - Conservation & Restoration Portfolio (`src/models/portfolio.py`)
 
 Solves a **Multi-Objective 0–1 Knapsack** problem over 41 regional intervention packages ($P$) spanning 9 Marmara regions and 4 intervention types (`eco_mooring`, `monitoring`, `seagrass_restoration`, `awareness`) in `standard` and `expanded` tiers.
 
@@ -118,15 +118,15 @@ z_p &\in \{0, 1\} & \forall p \in P & &
 
 ## Application Screenshots
 
-### Module 1 — Conservation Priority (`TR` View, Balanced AHP Scenario)
+### Module 1 - Conservation Priority (`TR` View, Balanced AHP Scenario)
 ![Module 1: Conservation Priority](docs/images/01_koruma_onceligi.png)
 *32 Marmara monitoring stations classified across 4 conservation zones (`CR = 0.0225 < 0.10`), interactive Folium OpenStreetMap/Esri Satellite map, 4-quadrant ecological vs. pressure analysis, and weight sensitivity.*
 
-### Module 2 — Eco-Mooring Placement (`EN` View, Default 3,000,000 TL Budget)
+### Module 2 - Eco-Mooring Placement (`EN` View, Default 3,000,000 TL Budget)
 ![Module 2: Eco-Mooring Placement](docs/images/02_eco_mooring_placement.png)
 *Optimal placement of 13 buoys (`K_max = 15`, 99.8% budget utilization, 28 boat capacity) protecting 1,453 Pinna nobilis individuals (44.8% of total), preserving 79,552 m³/yr of water filtration, and respecting 32 pairwise d_min = 80 m spacing conflicts.*
 
-### Module 3 — Restoration Portfolio & Pareto Frontier (`EN` View, 8,000,000 TL Budget)
+### Module 3 - Restoration Portfolio & Pareto Frontier (`EN` View, 8,000,000 TL Budget)
 ![Module 3: Restoration Portfolio and Pareto Frontier](docs/images/03_restoration_portfolio_pareto.png)
 *True non-dominated ε-constraint Pareto frontier (Protected Pinna vs. Blue Carbon tCO₂/yr) with the active λ_pinna = 0.50 portfolio highlighted (11 packages across 4 regions, 7,972,000 TL, 1,468 protected Pinna, 62.69 tCO₂/yr).*
 
