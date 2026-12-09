@@ -15,6 +15,8 @@ from src.ui.tab_mcdm import render_mcdm_tab
 from src.ui.tab_mooring import render_mooring_tab
 from src.ui.tab_portfolio import render_portfolio_tab
 
+MODULE_KEYS: tuple[str, ...] = ("mcdm", "mooring", "portfolio")
+
 st.set_page_config(
     page_title="Marmara Pina DSS",
     layout="wide",
@@ -36,6 +38,16 @@ def _on_lang_change() -> None:
     else:
         fallback = sanitize_canonical_state("active_lang", SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE)
         st.session_state["lang_selector"] = fallback
+
+
+def _on_module_change(widget_key: str) -> None:
+    """Sync canonical active_module and prevent None when clicking the active pill."""
+    selected = st.session_state.get(widget_key)
+    if selected in MODULE_KEYS:
+        st.session_state["active_module"] = str(selected)
+    else:
+        fallback = sanitize_canonical_state("active_module", MODULE_KEYS, "mcdm")
+        st.session_state[widget_key] = fallback
 
 
 def _render_top_bar(dataset: LoadedDataset) -> str:
@@ -82,36 +94,52 @@ def _render_top_bar(dataset: LoadedDataset) -> str:
     return lang
 
 
+def _render_module_nav(lang: str) -> str:
+    """Render lazy module navigation bar returning the active canonical module key."""
+    canonical_module = sanitize_canonical_state("active_module", MODULE_KEYS, "mcdm")
+    nav_widget_key = f"module_nav_{lang}"
+    sanitize_canonical_state(nav_widget_key, MODULE_KEYS, canonical_module)
+    if st.session_state.get(nav_widget_key) != canonical_module:
+        st.session_state[nav_widget_key] = canonical_module
+
+    selected_raw = st.segmented_control(
+        t("nav_module_label", lang),
+        options=list(MODULE_KEYS),
+        default=canonical_module,
+        selection_mode="single",
+        format_func=lambda code: t(f"tab_{code}", lang),
+        key=nav_widget_key,
+        label_visibility="collapsed",
+        on_change=_on_module_change,
+        args=(nav_widget_key,),
+        width="content",
+    )
+    active_module = str(selected_raw) if selected_raw in MODULE_KEYS else canonical_module
+    st.session_state["active_module"] = active_module
+    return active_module
+
+
 def main() -> None:
-    """Run the zero-sidebar 3-module Marmara Pina DSS Streamlit application."""
+    """Run the zero-sidebar lazy-rendered 3-module Marmara Pina DSS application."""
     inject_custom_css()
     dataset = load_cached_dataset()
     lang = _render_top_bar(dataset)
+    active_module = _render_module_nav(lang)
 
-    tab1, tab2, tab3 = st.tabs(
-        [
-            t("tab_mcdm", lang),
-            t("tab_mooring", lang),
-            t("tab_portfolio", lang),
-        ]
-    )
-
-    with tab1:
-        mcdm_result = render_mcdm_tab(
+    if active_module == "mcdm":
+        render_mcdm_tab(
             stations_df=dataset.stations,
             habitats=dataset.habitats,
             lang=lang,
         )
-
-    with tab2:
+    elif active_module == "mooring":
         render_mooring_tab(
-            scored_stations_df=mcdm_result.scored_stations,
+            stations_df=dataset.stations,
             candidates_df=dataset.mooring_candidates,
             habitats=dataset.habitats,
             lang=lang,
         )
-
-    with tab3:
+    else:
         render_portfolio_tab(
             interventions_df=dataset.interventions,
             lang=lang,

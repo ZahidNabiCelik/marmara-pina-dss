@@ -287,23 +287,67 @@ def inject_custom_css() -> None:
             border-color: #0D9488 !important;
             color: #0D9488 !important;
         }
-        [data-testid="stSegmentedControl"] {
+        /* Compact TR | EN pill inside top-bar column */
+        [data-testid="stColumn"] [data-testid="stSegmentedControl"] {
             min-height: 38px !important;
             display: flex;
             align-items: center;
         }
-        [data-testid="stSegmentedControl"] [role="radiogroup"] {
+        [data-testid="stColumn"] [data-testid="stSegmentedControl"] [role="radiogroup"] {
             min-height: 38px !important;
             border-radius: 0.5rem !important;
             background-color: #E2E8F0 !important;
             padding: 2px !important;
         }
-        [data-testid="stSegmentedControl"] button {
+        [data-testid="stColumn"] [data-testid="stSegmentedControl"] button {
             height: 34px !important;
             min-height: 34px !important;
             font-weight: 600 !important;
             font-size: 0.82rem !important;
             border-radius: 0.4rem !important;
+        }
+
+        /* Editorial underline-tab styling for the lazy module switcher */
+        div[class*="st-key-module_nav_"] [data-testid="stSegmentedControl"] {
+            width: 100% !important;
+            margin: 0.25rem 0 0.85rem 0 !important;
+            border-bottom: 1px solid #E2E8F0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+        }
+        div[class*="st-key-module_nav_"] [role="radiogroup"] {
+            background: transparent !important;
+            border: none !important;
+            border-radius: 0 !important;
+            padding: 0 !important;
+            gap: 1.6rem !important;
+            box-shadow: none !important;
+        }
+        div[class*="st-key-module_nav_"] button {
+            height: 42px !important;
+            min-height: 42px !important;
+            background: transparent !important;
+            border: none !important;
+            border-bottom: 2.5px solid transparent !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+            font-size: 1.02rem !important;
+            font-weight: 600 !important;
+            color: #475569 !important;
+            padding: 0.45rem 0.2rem !important;
+            margin-bottom: -1px !important;
+        }
+        div[class*="st-key-module_nav_"] button:hover {
+            background: transparent !important;
+            color: #0D9488 !important;
+        }
+        div[class*="st-key-module_nav_"] button[aria-checked="true"],
+        div[class*="st-key-module_nav_"] button[data-testid="stBaseButton-segmented_controlActive"],
+        div[class*="st-key-module_nav_"] button[kind="segmented_controlActive"] {
+            background: transparent !important;
+            color: #0D9488 !important;
+            border-bottom: 2.5px solid #0D9488 !important;
         }
 
         /* White bordered cards & single-line left-panel subheaders */

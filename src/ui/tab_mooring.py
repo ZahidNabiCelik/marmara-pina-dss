@@ -27,6 +27,7 @@ from src.ui.components import (
 )
 from src.ui.i18n import DEFAULT_LANGUAGE, region_label, t, weight_mode_label
 from src.ui.maps import build_mooring_map, render_folium_map
+from src.ui.tab_mcdm import get_cached_mcdm_result
 
 
 @st.cache_data(show_spinner=False)
@@ -111,7 +112,7 @@ def _on_weight_mode_change(widget_key: str) -> None:
 
 
 def render_mooring_tab(
-    scored_stations_df: pd.DataFrame,
+    stations_df: pd.DataFrame,
     candidates_df: pd.DataFrame,
     habitats: dict[str, Any],
     lang: str = DEFAULT_LANGUAGE,
@@ -199,8 +200,13 @@ def render_mooring_tab(
             if weight_mode == "mcdm_priority":
                 st.caption(t("mooring_mcdm_link_caption", lang))
 
+    solver_stations_df = (
+        get_cached_mcdm_result(stations_df).scored_stations
+        if weight_mode == "mcdm_priority"
+        else stations_df
+    )
     result = _cached_solve_mooring(
-        stations_df=scored_stations_df,
+        stations_df=solver_stations_df,
         candidates_df=candidates_df,
         budget_tl=budget_tl,
         k_max=k_max,

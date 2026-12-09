@@ -55,7 +55,7 @@ def _cached_solve_portfolio(
     )
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=True)
 def _cached_pareto_frontier(
     interventions_df: pd.DataFrame,
     budget_tl: float,
@@ -73,7 +73,7 @@ def _cached_pareto_frontier(
     )
 
 
-@st.cache_data(show_spinner=False)
+@st.cache_data(show_spinner=True)
 def _cached_budget_curve(
     interventions_df: pd.DataFrame,
     lambda_pinna: float,
@@ -398,20 +398,21 @@ def render_portfolio_tab(
         enforce_prerequisites=enforce_prereq,
         enforce_region_type_exclusivity=enforce_excl,
     )
-    pareto_res = _cached_pareto_frontier(
-        interventions_df=interventions_df,
-        budget_tl=budget_tl,
-        enforce_prerequisites=enforce_prereq,
-        enforce_region_type_exclusivity=enforce_excl,
-        n_points=DEFAULT_PARETO_POINTS,
-    )
-    budget_curve_df = _cached_budget_curve(
-        interventions_df=interventions_df,
-        lambda_pinna=lambda_pinna,
-        enforce_prerequisites=enforce_prereq,
-        enforce_region_type_exclusivity=enforce_excl,
-        n_steps=10,
-    )
+    with st.spinner(t("portfolio_spinner_solving", lang)):
+        pareto_res = _cached_pareto_frontier(
+            interventions_df=interventions_df,
+            budget_tl=budget_tl,
+            enforce_prerequisites=enforce_prereq,
+            enforce_region_type_exclusivity=enforce_excl,
+            n_points=DEFAULT_PARETO_POINTS,
+        )
+        budget_curve_df = _cached_budget_curve(
+            interventions_df=interventions_df,
+            lambda_pinna=lambda_pinna,
+            enforce_prerequisites=enforce_prereq,
+            enforce_region_type_exclusivity=enforce_excl,
+            n_steps=10,
+        )
 
     with viz_col:
         render_kpi_row(

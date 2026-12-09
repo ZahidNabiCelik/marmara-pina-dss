@@ -63,7 +63,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "- **Restorasyon Portföyü & Pareto:** 0-1 Sırt Çantası modeli önkoşul ve bölge-tür "
             "tekilliği altında çözülür; 2 adımlı $\\varepsilon$-kısıt yöntemiyle Pareto sınırı çıkarılır."
         ),
-        # Main Tabs (clean, zero prefix)
+        # Main Modules (clean, zero prefix)
+        "nav_module_label": "Modül",
         "tab_mcdm": "Koruma Önceliği",
         "tab_mooring": "Mapa-Şamandıra Yerleşimi",
         "tab_portfolio": "Restorasyon Portföyü",
@@ -198,6 +199,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "portfolio_view_budget": "Bütçe Duyarlılığı",
         "portfolio_view_breakdown": "Maliyet Kırılımı",
         "portfolio_view_table": "Seçilen Paketler ({n})",
+        "portfolio_spinner_solving": "Pareto sınırı ve bütçe duyarlılığı hesaplanıyor...",
         "download_csv_btn": "CSV İndir",
         "budget_fx_rate_note": "1 € ≈ {rate} TL",
         "portfolio_pareto_title": "Pareto Sınırı: Korunan Pina vs. Mavi Karbon",
@@ -386,7 +388,8 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "exclusivity and monitoring-before-restoration prerequisites; 2-step lexicographic "
             "$\\varepsilon$-constraint optimization extracts the non-dominated Pareto frontier."
         ),
-        # Main Tabs (clean, zero prefix)
+        # Main Modules (clean, zero prefix)
+        "nav_module_label": "Module",
         "tab_mcdm": "Conservation Priority",
         "tab_mooring": "Eco-Mooring Placement",
         "tab_portfolio": "Restoration Portfolio",
@@ -521,6 +524,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "portfolio_view_budget": "Budget Sensitivity",
         "portfolio_view_breakdown": "Cost Breakdown",
         "portfolio_view_table": "Selected Packages ({n})",
+        "portfolio_spinner_solving": "Computing Pareto frontier & budget sensitivity...",
         "download_csv_btn": "Download CSV",
         "budget_fx_rate_note": "1 € ≈ {rate} TL",
         "portfolio_pareto_title": "Pareto Frontier: Protected Pinna vs. Blue Carbon",

@@ -125,6 +125,30 @@ def _init_mcdm_session_state() -> str:
     return canonical_preset
 
 
+def get_active_mcdm_weights_tuple() -> tuple[tuple[str, float], ...]:
+    """Return normalized MCDM weights tuple from session_state or active AHP preset."""
+    canonical_preset = sanitize_canonical_state(
+        "mcdm_preset_code",
+        list(AHP_PRESETS.keys()),
+        "balanced",
+    )
+    if all(f"mcdm_slider_{crit}" in st.session_state for crit in CRITERIA_ORDER):
+        raw = {crit: float(st.session_state[f"mcdm_slider_{crit}"]) for crit in CRITERIA_ORDER}
+        total = sum(raw.values())
+        if total > 0.0:
+            return tuple((crit, round(raw[crit] / total, 6)) for crit in CRITERIA_ORDER)
+        equal_w = round(1.0 / len(CRITERIA_ORDER), 6)
+        return tuple((crit, equal_w) for crit in CRITERIA_ORDER)
+
+    ahp_res = _cached_ahp_preset(canonical_preset)
+    return tuple((crit, round(ahp_res.weights[crit], 6)) for crit in CRITERIA_ORDER)
+
+
+def get_cached_mcdm_result(stations_df: pd.DataFrame) -> MCDMResult:
+    """Compute or retrieve the cached MCDMResult for the active MCDM weights."""
+    return _cached_mcdm_analysis(stations_df, get_active_mcdm_weights_tuple())
+
+
 def build_quadrant_scatter_figure(
     result: MCDMResult,
     lang: str = DEFAULT_LANGUAGE,

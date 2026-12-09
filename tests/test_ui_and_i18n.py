@@ -5,6 +5,7 @@ from __future__ import annotations
 import warnings
 from pathlib import Path
 
+import folium
 import pytest
 import streamlit as st
 from streamlit.testing.v1 import AppTest
@@ -181,10 +182,18 @@ def test_folium_maps_render_without_warnings() -> None:
         warnings.simplefilter("always")
         for lang in SUPPORTED_LANGUAGES:
             m1 = build_mcdm_map(mcdm_res.scored_stations, ds.habitats, lang=lang)
+            m1_tiles = [c for c in m1._children.values() if isinstance(c, folium.TileLayer)]
+            assert [tl.layer_name for tl in m1_tiles if tl.show] == ["OpenStreetMap"]
+            assert {tl.layer_name for tl in m1_tiles if not tl.show} == {"Esri Satellite"}
+            assert all("carto" not in tl.layer_name.lower() for tl in m1_tiles)
             html_1 = m1.get_root().render()
             assert "leaflet" in html_1.lower()
 
             m2 = build_mooring_map(mooring_res, ds.habitats, ds.mooring_candidates, lang=lang)
+            m2_tiles = [c for c in m2._children.values() if isinstance(c, folium.TileLayer)]
+            assert [tl.layer_name for tl in m2_tiles if tl.show] == ["OpenStreetMap"]
+            assert {tl.layer_name for tl in m2_tiles if not tl.show} == {"Esri Satellite"}
+            assert all("carto" not in tl.layer_name.lower() for tl in m2_tiles)
             html_2 = m2.get_root().render()
             assert "leaflet" in html_2.lower()
 
@@ -242,7 +251,7 @@ def test_plotly_builders_and_pareto_hover_no_placeholder_lambda() -> None:
 
 
 def test_streamlit_apptest_lang_switch_and_cross_tab_regressions() -> None:
-    """Verify TR/EN pill switching, None-guard, and cross-tab interactions in EN without KeyError."""
+    """Verify lazy module execution, TR/EN pill switching, None-guard, and cross-module flow."""
     app_path = PROJECT_ROOT / "app.py"
     at = AppTest.from_file(app_path, default_timeout=45)
     at.run()
@@ -250,31 +259,33 @@ def test_streamlit_apptest_lang_switch_and_cross_tab_regressions() -> None:
 
     assert len(at.sidebar) == 0
     assert at.segmented_control(key="lang_selector").value == "tr"
+    assert at.session_state["active_module"] == "mcdm"
+    assert at.segmented_control(key="module_nav_tr").value == "mcdm"
+    # Lazy execution: only Module 1 sub-tabs exist on initial load
     assert {
-        "Koruma Önceliği",
-        "Mapa-Şamandıra Yerleşimi",
-        "Restorasyon Portföyü",
         "Mekânsal Harita",
+        "4-Kadran Analizi",
+        "Ağırlık Duyarlılığı",
         "Sıralama Tablosu (32)",
     }.issubset({tab.label for tab in at.tabs})
+    assert "Pareto Sınırı" not in {tab.label for tab in at.tabs}
+
+    # Re-clicking active module preserves 'mcdm'
+    at.segmented_control(key="module_nav_tr").set_value(None).run()
+    assert not at.exception
+    assert at.session_state["active_module"] == "mcdm"
 
     # 1. Switch TR -> EN via pill and verify re-clicking active pill (None) preserves 'en'
     at.segmented_control(key="lang_selector").set_value("en").run()
     assert not at.exception, f"Failed switching TR -> EN: {at.exception}"
-    assert {
-        "Conservation Priority",
-        "Eco-Mooring Placement",
-        "Restoration Portfolio",
-        "Spatial Map",
-        "Ranking Table (32)",
-    }.issubset({tab.label for tab in at.tabs})
+    assert {"Spatial Map", "Ranking Table (32)"}.issubset({tab.label for tab in at.tabs})
 
     at.segmented_control(key="lang_selector").set_value(None).run()
     assert not at.exception, f"Active language pill click returned None error: {at.exception}"
     assert at.session_state["active_lang"] == "en"
     assert at.segmented_control(key="lang_selector").value == "en"
 
-    # 2. Tab 1 in EN: change AHP scenario & sensitivity criterion inside Weight Sensitivity sub-tab
+    # 2. Module 1 in EN: change AHP scenario & sensitivity criterion
     at.selectbox(key="mcdm_preset_en").set_value("urgent_threat").run()
     assert not at.exception, f"Failed AHP preset change in EN: {at.exception}"
     assert at.session_state["mcdm_preset_code"] == "urgent_threat"
@@ -283,21 +294,39 @@ def test_streamlit_apptest_lang_switch_and_cross_tab_regressions() -> None:
     assert not at.exception, f"Failed sensitivity criterion change in EN: {at.exception}"
     assert at.session_state["mcdm_sensitivity_criterion_code"] == "anchoring_pressure"
 
-    # 3. Tab 2 in EN: change Demand Weight Mode (previously crashed with AHP_PRESETS KeyError)
+    # 3. Switch lazily to Module 2 in EN and test mcdm_priority + pinna_count modes
+    at.segmented_control(key="module_nav_en").set_value("mooring").run()
+    assert not at.exception, f"Failed switching to Module 2 in EN: {at.exception}"
+    assert at.session_state["active_module"] == "mooring"
+    assert "Placement Map" in {tab.label for tab in at.tabs}
+
     at.selectbox(key="mooring_weight_mode_en").set_value("mcdm_priority").run()
-    assert not at.exception, f"Failed Demand Weight Mode change in EN: {at.exception}"
+    assert not at.exception, f"Failed Demand Weight Mode (mcdm_priority) in EN: {at.exception}"
     assert at.session_state["mooring_weight_mode_code"] == "mcdm_priority"
 
-    # 4. Tab 3 in EN: toggle Prerequisites and Single Package per Region & Type
+    at.selectbox(key="mooring_weight_mode_en").set_value("pinna_count").run()
+    assert not at.exception, f"Failed switching Demand Weight Mode to pinna_count: {at.exception}"
+    assert at.session_state["mooring_weight_mode_code"] == "pinna_count"
+
+    # 4. Switch lazily to Module 3 in EN and toggle constraints
+    at.segmented_control(key="module_nav_en").set_value("portfolio").run()
+    assert not at.exception, f"Failed switching to Module 3 in EN: {at.exception}"
+    assert at.session_state["active_module"] == "portfolio"
+    assert {"Pareto Frontier", "Budget Sensitivity", "Cost Breakdown"}.issubset(
+        {tab.label for tab in at.tabs}
+    )
+
     at.toggle(key="portfolio_enforce_prereq").set_value(False).run()
     assert not at.exception, f"Failed toggling Prerequisites in EN: {at.exception}"
 
     at.toggle(key="portfolio_enforce_excl").set_value(False).run()
     assert not at.exception, f"Failed toggling Region-Type Exclusivity in EN: {at.exception}"
 
-    # 5. Switch EN -> TR and verify canonical state survives cleanly without KeyError
+    # 5. Switch EN -> TR on Module 3 and verify canonical state survives cleanly without KeyError
     at.segmented_control(key="lang_selector").set_value("tr").run()
-    assert not at.exception, f"Failed switching EN -> TR: {at.exception}"
+    assert not at.exception, f"Failed switching EN -> TR on Module 3: {at.exception}"
+    assert at.session_state["active_module"] == "portfolio"
+    assert "Pareto Sınırı" in {tab.label for tab in at.tabs}
     assert at.session_state["mcdm_preset_code"] == "urgent_threat"
     assert at.session_state["mcdm_sensitivity_criterion_code"] == "anchoring_pressure"
-    assert at.session_state["mooring_weight_mode_code"] == "mcdm_priority"
+    assert at.session_state["mooring_weight_mode_code"] == "pinna_count"

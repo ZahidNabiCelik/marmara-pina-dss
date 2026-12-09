@@ -35,7 +35,7 @@ def _create_base_map(
     center: tuple[float, float] = MARMARA_CENTER,
     zoom_start: int = MARMARA_DEFAULT_ZOOM,
 ) -> folium.Map:
-    """Create a Sea of Marmara base map with warning-free open tile layers."""
+    """Create a Sea of Marmara base map with keyless OpenStreetMap default and Esri toggle."""
     fmap = folium.Map(
         location=[center[0], center[1]],
         zoom_start=zoom_start,
@@ -46,12 +46,7 @@ def _create_base_map(
         tiles="OpenStreetMap",
         name="OpenStreetMap",
         control=True,
-    ).add_to(fmap)
-    folium.TileLayer(
-        tiles="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
-        attr="&copy; OpenStreetMap contributors &copy; CARTO",
-        name="Carto Light",
-        control=True,
+        show=True,
     ).add_to(fmap)
     folium.TileLayer(
         tiles=(
@@ -61,6 +56,7 @@ def _create_base_map(
         attr="Tiles &copy; Esri",
         name="Esri Satellite",
         control=True,
+        show=False,
     ).add_to(fmap)
     return fmap
 
@@ -121,7 +117,7 @@ def _add_legend_box(fmap: folium.Map, title: str, entries: list[tuple[str, str]]
         for color, label in entries
     )
     legend_html = (
-        '<div style="position:fixed;bottom:22px;left:22px;z-index:9999;'
+        '<div style="position:fixed;bottom:48px;left:12px;z-index:9999;'
         "background:rgba(255,255,255,0.94);padding:8px 11px;border-radius:8px;"
         'border:1px solid #CBD5E1;box-shadow:0 2px 6px rgba(15,23,42,0.15);'
         'font-family:sans-serif;font-size:12px;color:#0F172A;max-width:230px;">'
