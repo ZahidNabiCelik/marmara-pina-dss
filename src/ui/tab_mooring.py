@@ -225,7 +225,8 @@ def render_mooring_tab(
                 },
                 {
                     "label": t("mooring_kpi_filtration", lang),
-                    "value": f"{format_number(kpis.saved_filtration_m3_yr, 0, lang)} m³/yr",
+                    "value": format_number(kpis.saved_filtration_m3_yr, 0, lang),
+                    "delta": t("mooring_kpi_filtration_sub", lang),
                     "help": t("mooring_kpi_filtration_help", lang),
                 },
                 {
@@ -265,7 +266,7 @@ def render_mooring_tab(
                 },
                 {
                     "label": t("mooring_kpi_cost", lang),
-                    "value": format_tl(kpis.total_cost_tl, lang),
+                    "value": format_number(kpis.total_cost_tl, 0, lang),
                     "delta": t(
                         "mooring_kpi_cost_sub",
                         lang,
@@ -276,7 +277,7 @@ def render_mooring_tab(
                 },
                 {
                     "label": t("mooring_kpi_carbon", lang),
-                    "value": f"{format_number(kpis.protected_blue_carbon_tco2_yr, 2, lang)} tCO₂/yr",
+                    "value": format_number(kpis.protected_blue_carbon_tco2_yr, 2, lang),
                     "delta": t(
                         "mooring_kpi_carbon_sub",
                         lang,

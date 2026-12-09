@@ -394,12 +394,10 @@ def render_mcdm_tab(
             )
             warn_cls = "" if preset_ahp.is_consistent else " cr-warn"
             cr_val_str = format_number(preset_ahp.cr, 4, lang)
-            ci_lmax_str = t(
-                "mcdm_cr_metrics",
-                lang,
-                ci=format_number(preset_ahp.ci, 4, lang),
-                lmax=format_number(preset_ahp.lambda_max, 4, lang),
-            )
+            ci_val_str = format_number(preset_ahp.ci, 4, lang)
+            lmax_val_str = format_number(preset_ahp.lambda_max, 4, lang)
+            ci_tip = html.escape(t("mcdm_ci_tooltip", lang), quote=True)
+            lmax_tip = html.escape(t("mcdm_lmax_tooltip", lang), quote=True)
 
             st.caption(t("mcdm_cr_label", lang), help=t("mcdm_cr_help", lang))
             st.markdown(
@@ -409,7 +407,10 @@ def render_mcdm_tab(
                     f'<span>CR = {html.escape(cr_val_str)}</span>'
                     f'<span class="cr-strip-badge">{html.escape(badge_txt)}</span>'
                     "</div>"
-                    f'<div class="cr-strip-sub">{html.escape(ci_lmax_str)}</div>'
+                    '<div class="cr-strip-sub">'
+                    f'<span class="cr-term" title="{ci_tip}">CI</span>: {html.escape(ci_val_str)} · '
+                    f'<span class="cr-term" title="{lmax_tip}">λ_max</span>: {html.escape(lmax_val_str)}'
+                    "</div>"
                     "</div>"
                 ),
                 unsafe_allow_html=True,

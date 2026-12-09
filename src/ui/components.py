@@ -306,20 +306,44 @@ def inject_custom_css() -> None:
             border-radius: 0.4rem !important;
         }
 
-        /* White bordered cards */
+        /* White bordered cards & single-line left-panel subheaders */
         [data-testid="stVerticalBlockBorderWrapper"] {
             background-color: #FFFFFF;
             border-color: #E2E8F0 !important;
             border-radius: 0.65rem;
         }
+        [data-testid="stVerticalBlockBorderWrapper"] h3 {
+            font-size: 1.22rem !important;
+            line-height: 1.25 !important;
+            letter-spacing: -0.015em !important;
+            white-space: nowrap !important;
+            margin-bottom: 0.25rem !important;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] [data-testid="stHeadingWithActionElements"] {
+            flex-wrap: nowrap !important;
+            align-items: center !important;
+        }
 
-        /* Equal-height KPI cards across all 3 tabs + tabular figures */
+        /* Equal-height KPI cards across all 3 tabs + zero truncation */
+        [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) {
+            align-items: stretch !important;
+        }
+        [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="stColumn"] {
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) > [data-testid="stColumn"] > div,
+        [data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]) [data-testid="stElementContainer"]:has([data-testid="stMetric"]) {
+            height: 100% !important;
+            flex: 1 1 auto !important;
+        }
         [data-testid="stMetric"] {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-radius: 0.65rem;
             padding: 0.75rem 0.95rem;
-            min-height: 112px;
+            height: 100% !important;
+            min-height: 120px !important;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -336,17 +360,26 @@ def inject_custom_css() -> None:
             text-overflow: clip !important;
             line-height: 1.25 !important;
         }
-        [data-testid="stMetricValue"] {
+        [data-testid="stMetricValue"],
+        [data-testid="stMetricValue"] > div {
             color: #0F2942 !important;
-            font-size: 1.38rem !important;
+            font-size: clamp(1.2rem, 1.45vw, 1.5rem) !important;
             font-weight: 700 !important;
             font-variant-numeric: tabular-nums !important;
             line-height: 1.2 !important;
+            white-space: nowrap !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
         }
-        [data-testid="stMetricDelta"] {
+        [data-testid="stMetricDelta"],
+        [data-testid="stMetricDelta"] > div {
             color: #64748B !important;
-            font-size: 0.78rem !important;
+            font-size: 0.76rem !important;
+            line-height: 1.3 !important;
             font-variant-numeric: tabular-nums !important;
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
         }
         [data-testid="stMetricDelta"] svg {
             display: none !important;
@@ -422,6 +455,10 @@ def inject_custom_css() -> None:
             font-variant-numeric: tabular-nums;
             white-space: normal;
         }
+        .cr-term {
+            border-bottom: 1px dotted #94A3B8;
+            cursor: help;
+        }
 
         /* Tactile BaseWeb sliders with clean teal badge & halo */
         div[data-testid="stSlider"] {
@@ -466,16 +503,23 @@ def inject_custom_css() -> None:
             top: -26px !important;
         }
 
-        /* Crisp tab bar */
+        /* Hierarchical tab bar: bold main tabs, compact nested card tabs */
         .stTabs [data-baseweb="tab-list"] {
-            gap: 1.25rem;
+            gap: 1.6rem;
             border-bottom: 1px solid #E2E8F0;
         }
         .stTabs [data-baseweb="tab"] {
             font-weight: 600;
-            font-size: 0.94rem;
+            font-size: 1.02rem;
             color: #475569;
             padding: 0.55rem 0.25rem;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] .stTabs [data-baseweb="tab-list"] {
+            gap: 1.15rem;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] .stTabs [data-baseweb="tab"] {
+            font-size: 0.90rem;
+            padding: 0.45rem 0.2rem;
         }
         .stTabs [aria-selected="true"] {
             color: #0D9488 !important;

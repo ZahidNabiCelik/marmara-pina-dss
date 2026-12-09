@@ -418,7 +418,7 @@ def render_portfolio_tab(
             [
                 {
                     "label": t("portfolio_kpi_cost", lang),
-                    "value": format_tl(selected_res.total_cost_tl, lang),
+                    "value": format_number(selected_res.total_cost_tl, 0, lang),
                     "delta": t(
                         "portfolio_kpi_cost_sub",
                         lang,
@@ -439,7 +439,7 @@ def render_portfolio_tab(
                 },
                 {
                     "label": t("portfolio_kpi_carbon", lang),
-                    "value": f"{format_number(selected_res.total_blue_carbon_tco2_yr, 2, lang)} tCO₂/yr",
+                    "value": format_number(selected_res.total_blue_carbon_tco2_yr, 2, lang),
                     "delta": t(
                         "portfolio_kpi_carbon_sub",
                         lang,
@@ -454,9 +454,12 @@ def render_portfolio_tab(
                         "portfolio_kpi_packages_sub",
                         lang,
                         score=format_number(selected_res.composite_score, 3, lang),
+                    ),
+                    "help": t(
+                        "portfolio_kpi_packages_help",
+                        lang,
                         sec=format_number(selected_res.solve_time_s, 2, lang),
                     ),
-                    "help": t("portfolio_kpi_packages_help", lang),
                 },
             ]
         )
