@@ -1,0 +1,284 @@
+"""Module 2 Streamlit tab: Eco-Mooring Maximal Covering Location (MCLP)."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pandas as pd
+import streamlit as st
+
+from src.models.eco_mooring import (
+    DEFAULT_COVERAGE_RADIUS_M,
+    DEFAULT_MIN_SPACING_M,
+    DEFAULT_MOORING_BUDGET_TL,
+    DEFAULT_MOORING_K_MAX,
+    VALID_WEIGHT_MODES,
+    EcoMooringResult,
+    solve_eco_mooring_mclp,
+)
+from src.ui.components import format_number, format_tl, render_kpi_row
+from src.ui.i18n import DEFAULT_LANGUAGE, region_label, t, weight_mode_label
+from src.ui.maps import build_mooring_map, render_folium_map
+
+
+@st.cache_data(show_spinner=False)
+def _cached_solve_mooring(
+    stations_df: pd.DataFrame,
+    candidates_df: pd.DataFrame,
+    budget_tl: float,
+    k_max: int,
+    coverage_radius_m: float,
+    min_spacing_m: float,
+    weight_mode: str,
+) -> EcoMooringResult:
+    """Solve and cache the Module 2 Eco-Mooring MCLP optimization model."""
+    return solve_eco_mooring_mclp(
+        stations_df=stations_df,
+        candidates_df=candidates_df,
+        budget_tl=budget_tl,
+        k_max=k_max,
+        coverage_radius_m=coverage_radius_m,
+        min_spacing_m=min_spacing_m,
+        weight_mode=weight_mode,
+    )
+
+
+def _build_selected_buoys_table(selected_df: pd.DataFrame, lang: str) -> pd.DataFrame:
+    """Format selected eco-mooring buoys table with localized columns and regions."""
+    return pd.DataFrame(
+        {
+            t("col_candidate_id", lang): selected_df["candidate_id"],
+            t("col_region", lang): [region_label(str(r), lang) for r in selected_df["region"]],
+            t("col_nearest_station", lang): selected_df["nearest_station_id"],
+            t("col_depth_m", lang): selected_df["depth_m"].round(1),
+            t("col_install_cost_tl", lang): [
+                format_tl(float(c), lang) for c in selected_df["install_cost_tl"]
+            ],
+            t("col_boat_capacity", lang): selected_df["boat_capacity"].astype(int),
+            t("col_n_covered", lang): selected_df["n_covered_stations"].astype(int),
+            t("col_covered_ids", lang): [
+                ", ".join(ids) if ids else t("none_label", lang)
+                for ids in selected_df["covered_station_ids"]
+            ],
+        }
+    )
+
+
+def _build_station_coverage_table(cov_df: pd.DataFrame, lang: str) -> pd.DataFrame:
+    """Format full station coverage status table with localized headers."""
+    return pd.DataFrame(
+        {
+            t("col_station_id", lang): cov_df["station_id"],
+            t("col_station_name", lang): cov_df["station_name"],
+            t("col_region", lang): [region_label(str(r), lang) for r in cov_df["region"]],
+            t("col_is_covered", lang): [
+                t("yes_label", lang) if bool(v) else t("no_label", lang)
+                for v in cov_df["is_covered"]
+            ],
+            t("col_pinna_count", lang): cov_df["pinna_count"].astype(int),
+            t("col_demand_weight", lang): cov_df["demand_weight"].round(3),
+            t("col_prevented_loss", lang): cov_df["prevented_annual_pinna_loss"].round(2),
+            t("col_saved_filtration", lang): cov_df["saved_filtration_m3_yr"].round(1),
+            t("col_covering_buoys", lang): [
+                ", ".join(ids) if ids else t("none_label", lang)
+                for ids in cov_df["covering_candidate_ids"]
+            ],
+        }
+    )
+
+
+def render_mooring_tab(
+    scored_stations_df: pd.DataFrame,
+    candidates_df: pd.DataFrame,
+    habitats: dict[str, Any],
+    lang: str = DEFAULT_LANGUAGE,
+) -> None:
+    """Render Module 2 (Eco-Mooring MCLP) controls, KPIs, Folium map, and tables."""
+    st.subheader(t("mooring_header", lang))
+
+    with st.container(border=True):
+        st.markdown(f"**{t('mooring_controls_title', lang)}**")
+        row1_c1, row1_c2, row1_c3 = st.columns([1.4, 1.0, 1.3])
+        with row1_c1:
+            budget_tl = float(
+                st.slider(
+                    t("mooring_budget_label", lang),
+                    min_value=0,
+                    max_value=10_000_000,
+                    value=int(DEFAULT_MOORING_BUDGET_TL),
+                    step=250_000,
+                    format="%d TL",
+                    key="mooring_budget_tl",
+                )
+            )
+        with row1_c2:
+            k_max = int(
+                st.slider(
+                    t("mooring_kmax_label", lang),
+                    min_value=1,
+                    max_value=35,
+                    value=int(DEFAULT_MOORING_K_MAX),
+                    step=1,
+                    key="mooring_k_max",
+                )
+            )
+        with row1_c3:
+            weight_mode = str(
+                st.selectbox(
+                    t("mooring_weight_mode_label", lang),
+                    options=list(VALID_WEIGHT_MODES),
+                    index=0,
+                    format_func=lambda code: weight_mode_label(str(code), lang),
+                    key="mooring_weight_mode",
+                )
+            )
+
+        row2_c1, row2_c2 = st.columns(2)
+        with row2_c1:
+            coverage_radius_m = float(
+                st.slider(
+                    t("mooring_radius_label", lang),
+                    min_value=100,
+                    max_value=600,
+                    value=int(DEFAULT_COVERAGE_RADIUS_M),
+                    step=25,
+                    key="mooring_coverage_radius_m",
+                )
+            )
+        with row2_c2:
+            min_spacing_m = float(
+                st.slider(
+                    t("mooring_spacing_label", lang),
+                    min_value=0,
+                    max_value=250,
+                    value=int(DEFAULT_MIN_SPACING_M),
+                    step=10,
+                    key="mooring_min_spacing_m",
+                )
+            )
+
+        if weight_mode == "mcdm_priority":
+            st.info(t("mooring_mcdm_link_note", lang))
+
+    result = _cached_solve_mooring(
+        stations_df=scored_stations_df,
+        candidates_df=candidates_df,
+        budget_tl=budget_tl,
+        k_max=k_max,
+        coverage_radius_m=coverage_radius_m,
+        min_spacing_m=min_spacing_m,
+        weight_mode=weight_mode,
+    )
+    kpis = result.kpis
+
+    render_kpi_row(
+        [
+            {
+                "label": t("mooring_kpi_pinna", lang),
+                "value": format_number(kpis.protected_pinna_count, 0, lang),
+                "delta": t(
+                    "mooring_kpi_pinna_sub",
+                    lang,
+                    pct=format_number(kpis.pinna_coverage_pct, 1, lang),
+                    total=format_number(kpis.total_pinna_count, 0, lang),
+                ),
+            },
+            {
+                "label": t("mooring_kpi_filtration", lang),
+                "value": f"{format_number(kpis.saved_filtration_m3_yr, 0, lang)} m³/yr",
+                "delta": t("mooring_kpi_filtration_sub", lang),
+            },
+            {
+                "label": t("mooring_kpi_prevented_loss", lang),
+                "value": format_number(kpis.prevented_annual_pinna_loss, 1, lang),
+                "delta": t(
+                    "mooring_kpi_prevented_sub",
+                    lang,
+                    filt=format_number(kpis.prevented_loss_filtration_m3_yr, 0, lang),
+                ),
+            },
+            {
+                "label": t("mooring_kpi_stations", lang),
+                "value": f"{kpis.n_covered_stations} / {kpis.total_stations}",
+                "delta": t(
+                    "mooring_kpi_stations_sub",
+                    lang,
+                    pct=format_number(kpis.station_coverage_pct, 1, lang),
+                ),
+            },
+        ]
+    )
+
+    render_kpi_row(
+        [
+            {
+                "label": t("mooring_kpi_buoys", lang),
+                "value": f"{kpis.n_selected_buoys} / {k_max}",
+                "delta": t(
+                    "mooring_kpi_buoys_sub",
+                    lang,
+                    cap=format_number(kpis.total_boat_capacity, 0, lang),
+                ),
+            },
+            {
+                "label": t("mooring_kpi_cost", lang),
+                "value": format_tl(kpis.total_cost_tl, lang),
+                "delta": t(
+                    "mooring_kpi_cost_sub",
+                    lang,
+                    pct=format_number(kpis.budget_utilization_pct, 1, lang),
+                ),
+            },
+            {
+                "label": t("mooring_kpi_carbon", lang),
+                "value": f"{format_number(kpis.protected_blue_carbon_tco2_yr, 2, lang)} tCO₂/yr",
+                "delta": t(
+                    "mooring_kpi_carbon_sub",
+                    lang,
+                    area=format_number(kpis.protected_seagrass_area_m2, 0, lang),
+                ),
+            },
+            {
+                "label": t("mooring_kpi_conflicts", lang),
+                "value": format_number(kpis.n_conflict_pairs, 0, lang),
+                "delta": t(
+                    "mooring_kpi_conflicts_sub",
+                    lang,
+                    sec=format_number(result.solve_time_s, 2, lang),
+                    status=result.status,
+                ),
+            },
+        ]
+    )
+
+    st.markdown(f"**{t('mooring_map_title', lang)}**")
+    fmap = build_mooring_map(
+        result=result,
+        habitats=habitats,
+        all_candidates=candidates_df,
+        lang=lang,
+    )
+    render_folium_map(fmap, key=f"mooring_map_{lang}", height=510)
+
+    st.markdown(f"**{t('mooring_selected_table_title', lang)}**")
+    if result.selected_candidates.empty:
+        st.info(t("mooring_empty_selection", lang))
+    else:
+        st.dataframe(
+            _build_selected_buoys_table(result.selected_candidates, lang),
+            width="stretch",
+            hide_index=True,
+        )
+
+    cov_expander_label = t(
+        "mooring_coverage_expander",
+        lang,
+        covered=kpis.n_covered_stations,
+        total=kpis.total_stations,
+    )
+    with st.expander(cov_expander_label, expanded=False):
+        st.dataframe(
+            _build_station_coverage_table(result.station_coverage, lang),
+            width="stretch",
+            hide_index=True,
+        )
