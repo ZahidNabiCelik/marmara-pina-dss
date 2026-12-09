@@ -1,10 +1,12 @@
-"""Shared corporate palettes, formatters, canonical state helpers, KPI cards, and CSS."""
+"""Shared corporate palettes, formatters, currency ribbons, Plotly theme, and CSS."""
 
 from __future__ import annotations
 
+import html
 from typing import Any, Mapping, Sequence
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 from src.config import (
@@ -42,6 +44,30 @@ INTERVENTION_TYPE_COLORS: dict[str, str] = {
     "awareness": "#D97706",
 }
 
+EDITORIAL_CHART_PALETTE: tuple[str, ...] = (
+    "#0F2942",
+    "#0D9488",
+    "#2563EB",
+    "#D97706",
+    "#DC2626",
+    "#4F46E5",
+    "#059669",
+    "#64748B",
+)
+
+PLOTLY_CHART_CONFIG: dict[str, Any] = {
+    "displaylogo": False,
+    "responsive": True,
+    "modeBarButtonsToRemove": [
+        "select2d",
+        "lasso2d",
+        "zoomIn2d",
+        "zoomOut2d",
+        "autoScale2d",
+        "toggleSpikelines",
+    ],
+}
+
 
 def sanitize_canonical_state(
     state_key: str,
@@ -70,6 +96,16 @@ def format_tl(amount: float, lang: str = DEFAULT_LANGUAGE, decimals: int = 0) ->
     return f"{format_number(amount, decimals=decimals, lang=lang)} TL"
 
 
+def format_approx_eur(
+    amount_tl: float,
+    lang: str = DEFAULT_LANGUAGE,
+    decimals: int = 0,
+) -> str:
+    """Convert a TL amount to an approximate EUR string using APPROX_EUR_TO_TL."""
+    eur_val = float(amount_tl) / APPROX_EUR_TO_TL
+    return f"€{format_number(eur_val, decimals=decimals, lang=lang)}"
+
+
 def format_normalized_weights_summary(
     norm_weights: Mapping[str, float],
     criteria: Sequence[str],
@@ -84,12 +120,103 @@ def format_normalized_weights_summary(
     return " · ".join(parts)
 
 
+def apply_editorial_plotly_theme(
+    fig: go.Figure,
+    *,
+    hovermode: str = "closest",
+    show_xgrid: bool = False,
+) -> go.Figure:
+    """Apply cohesive marine editorial styling across all Plotly charts."""
+    fig.update_layout(
+        template="plotly_white",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        colorway=list(EDITORIAL_CHART_PALETTE),
+        font={"family": "Inter, sans-serif", "color": "#0F2942", "size": 12},
+        title={
+            "font": {
+                "family": "Plus Jakarta Sans, Inter, sans-serif",
+                "size": 15,
+                "color": "#0F2942",
+            },
+            "x": 0.0,
+            "xanchor": "left",
+        },
+        hovermode=hovermode,
+        hoverlabel={
+            "bgcolor": "#FFFFFF",
+            "bordercolor": "#CBD5E1",
+            "font": {"family": "Inter, sans-serif", "size": 12, "color": "#0F2942"},
+        },
+    )
+    fig.update_xaxes(
+        showgrid=show_xgrid,
+        gridcolor="#F1F5F9",
+        zeroline=False,
+        linecolor="#E2E8F0",
+        tickfont={"color": "#475569", "size": 11},
+        title_font={"color": "#334155", "size": 12},
+    )
+    fig.update_yaxes(
+        showgrid=True,
+        gridcolor="#F1F5F9",
+        gridwidth=1,
+        zeroline=False,
+        linecolor="#E2E8F0",
+        tickfont={"color": "#475569", "size": 11},
+        title_font={"color": "#334155", "size": 12},
+    )
+    return fig
+
+
+def render_budget_currency_ribbon(
+    budget_tl: float,
+    lang: str = DEFAULT_LANGUAGE,
+) -> None:
+    """Render a compact single-line TL + approximate EUR equivalence ribbon under budget sliders."""
+    tl_str = html.escape(format_tl(budget_tl, lang=lang))
+    eur_str = html.escape(format_approx_eur(budget_tl, lang=lang))
+    rate_note = html.escape(
+        t("budget_fx_rate_note", lang, rate=format_number(APPROX_EUR_TO_TL, 1, lang))
+    )
+    st.markdown(
+        (
+            '<div class="budget-fx-ribbon">'
+            f'<span class="budget-fx-tl">{tl_str}</span>'
+            f'<span class="budget-fx-eur">≈ {eur_str}</span>'
+            f'<span class="budget-fx-rate">({rate_note})</span>'
+            "</div>"
+        ),
+        unsafe_allow_html=True,
+    )
+
+
+def render_csv_download_button(
+    df: pd.DataFrame,
+    filename: str,
+    key: str,
+    lang: str = DEFAULT_LANGUAGE,
+) -> None:
+    """Render a compact right-aligned CSV export button for tabular sub-tabs."""
+    csv_bytes = df.to_csv(index=False).encode("utf-8-sig")
+    _, btn_col = st.columns([4.5, 1.5])
+    with btn_col:
+        st.download_button(
+            label=t("download_csv_btn", lang),
+            data=csv_bytes,
+            file_name=filename,
+            mime="text/csv",
+            key=key,
+            width="stretch",
+        )
+
+
 def inject_custom_css() -> None:
-    """Apply corporate typography, slider styling, click-safe header, and equal-height KPIs."""
+    """Apply corporate typography, tactile sliders, currency ribbons, and equal KPIs."""
     st.markdown(
         """
         <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
 
         /* Global body & control typography */
         html, body, [class*="css"], .stApp, p, label, span, div, button, input, select {
@@ -128,19 +255,19 @@ def inject_custom_css() -> None:
             max-width: 1460px;
         }
 
-        /* Clean typographic top bar */
+        /* Strong editorial top bar typography */
         .topbar-title {
-            font-size: 1.6rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
+            font-size: 2.15rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
             color: #0F2942;
-            line-height: 1.2;
+            line-height: 1.1;
             margin: 0;
         }
         .topbar-subtitle {
-            font-size: 0.88rem;
-            color: #475569;
-            margin: 0.2rem 0 0 0;
+            font-size: 0.95rem;
+            color: #64748B;
+            margin: 0.25rem 0 0 0;
             line-height: 1.35;
         }
 
@@ -228,6 +355,36 @@ def inject_custom_css() -> None:
             font-variant-numeric: tabular-nums !important;
         }
 
+        /* Budget TL + EUR live equivalence ribbon */
+        .budget-fx-ribbon {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            gap: 0.45rem;
+            background-color: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-radius: 0.5rem;
+            padding: 0.42rem 0.72rem;
+            margin-top: -0.25rem;
+            margin-bottom: 0.65rem;
+            font-variant-numeric: tabular-nums;
+        }
+        .budget-fx-tl {
+            font-weight: 700;
+            font-size: 0.84rem;
+            color: #0F2942;
+        }
+        .budget-fx-eur {
+            font-weight: 600;
+            font-size: 0.82rem;
+            color: #0F766E;
+        }
+        .budget-fx-rate {
+            font-size: 0.75rem;
+            font-style: italic;
+            color: #64748B;
+        }
+
         /* Compact AHP Consistency status strip */
         .cr-status-strip {
             background-color: #F8FAFC;
@@ -266,24 +423,47 @@ def inject_custom_css() -> None:
             white-space: normal;
         }
 
-        /* Modern sliders */
-        [data-testid="stSlider"] [data-baseweb="slider"] > div > div {
+        /* Tactile BaseWeb sliders with clean teal badge & halo */
+        div[data-testid="stSlider"] {
+            padding-top: 0.25rem !important;
+        }
+        div[data-testid="stSlider"] > label {
+            margin-bottom: 0.45rem !important;
+        }
+        div[data-testid="stSlider"] [data-baseweb="slider"] > div > div {
             height: 6px !important;
             border-radius: 999px !important;
             background-color: #E2E8F0 !important;
         }
-        [data-testid="stSlider"] [data-baseweb="slider"] > div > div > div {
+        div[data-testid="stSlider"] [data-baseweb="slider"] > div > div > div {
             height: 6px !important;
             border-radius: 999px !important;
             background-color: #0D9488 !important;
         }
-        [data-testid="stSlider"] [role="slider"] {
-            width: 16px !important;
-            height: 16px !important;
+        div[data-testid="stSlider"] [role="slider"] {
+            width: 18px !important;
+            height: 18px !important;
             background-color: #FFFFFF !important;
-            border: 2px solid #0D9488 !important;
+            border: 2.5px solid #0D9488 !important;
             border-radius: 50% !important;
-            box-shadow: 0 1px 4px rgba(15, 41, 66, 0.22) !important;
+            box-shadow: 0 1px 4px rgba(15, 41, 66, 0.20) !important;
+            transition: box-shadow 0.15s ease !important;
+        }
+        div[data-testid="stSlider"] [role="slider"]:hover,
+        div[data-testid="stSlider"] [role="slider"]:focus,
+        div[data-testid="stSlider"] [role="slider"]:active {
+            box-shadow: 0 0 0 4px rgba(13, 148, 136, 0.16) !important;
+        }
+        div[data-testid="stSliderThumbValue"] {
+            background-color: #F0FDFA !important;
+            color: #0F766E !important;
+            border: 1px solid #CCFBF1 !important;
+            border-radius: 6px !important;
+            padding: 1px 6px !important;
+            font-size: 0.75rem !important;
+            font-weight: 600 !important;
+            font-variant-numeric: tabular-nums !important;
+            top: -26px !important;
         }
 
         /* Crisp tab bar */

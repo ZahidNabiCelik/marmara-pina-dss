@@ -19,8 +19,13 @@ from src.models.portfolio import (
 )
 from src.ui.components import (
     INTERVENTION_TYPE_COLORS,
+    PLOTLY_CHART_CONFIG,
+    apply_editorial_plotly_theme,
+    format_approx_eur,
     format_number,
     format_tl,
+    render_budget_currency_ribbon,
+    render_csv_download_button,
     render_kpi_row,
 )
 from src.ui.i18n import (
@@ -117,8 +122,12 @@ def build_pareto_figure(
             y=pts["protected_pinna"],
             mode="lines+markers",
             name=t("portfolio_pareto_frontier_trace", lang),
-            line={"color": "#0D9488", "width": 2.5},
-            marker={"size": 9, "color": "#0D9488", "line": {"width": 1.2, "color": "#FFFFFF"}},
+            line={"color": "#0D9488", "width": 2.6},
+            marker={
+                "size": 9,
+                "color": "#0D9488",
+                "line": {"width": 1.4, "color": "#FFFFFF"},
+            },
             customdata=customdata,
             hovertemplate=(
                 f"<b>{t('col_point_id', lang)} #%{{customdata[0]}}</b><br>"
@@ -144,7 +153,7 @@ def build_pareto_figure(
             name=t("portfolio_pareto_selected_trace", lang, lam=lam_str),
             marker={
                 "symbol": "star",
-                "size": 17,
+                "size": 18,
                 "color": "#DC2626",
                 "line": {"width": 1.5, "color": "#FFFFFF"},
             },
@@ -162,16 +171,14 @@ def build_pareto_figure(
     )
 
     fig.update_layout(
-        title=t("portfolio_pareto_title", lang),
+        title={"text": t("portfolio_pareto_title", lang)},
         xaxis_title=t("portfolio_pareto_axis_x", lang),
         yaxis_title=t("portfolio_pareto_axis_y", lang),
-        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         legend={"orientation": "h", "yanchor": "bottom", "y": -0.20, "xanchor": "center", "x": 0.5},
         margin={"l": 50, "r": 20, "t": 48, "b": 70},
         height=470,
-        template="plotly_white",
     )
-    return fig
+    return apply_editorial_plotly_theme(fig, hovermode="closest", show_xgrid=True)
 
 
 def build_budget_impact_figure(
@@ -179,7 +186,7 @@ def build_budget_impact_figure(
     current_budget_tl: float,
     lang: str = DEFAULT_LANGUAGE,
 ) -> go.Figure:
-    """Plot dual-axis Budget vs. Pinna & Blue Carbon ecological impact curve."""
+    """Plot smooth dual-axis Budget vs. Pinna & Blue Carbon ecological impact curve."""
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     budgets_m = curve_df["budget_tl"].astype(float) / 1_000_000.0
 
@@ -189,13 +196,9 @@ def build_budget_impact_figure(
             y=curve_df["protected_pinna"],
             mode="lines+markers",
             name=t("portfolio_budget_axis_y1", lang),
-            line={"color": "#0F2942", "width": 2.5},
-            marker={"size": 7},
-            hovertemplate=(
-                f"{t('portfolio_budget_axis_x', lang)}: %{{x:.2f}} M TL<br>"
-                f"{t('portfolio_budget_axis_y1', lang)}: %{{y:,d}}"
-                "<extra></extra>"
-            ),
+            line={"color": "#0F2942", "width": 2.8, "shape": "spline", "smoothing": 0.6},
+            marker={"size": 7, "color": "#0F2942", "line": {"width": 1.3, "color": "#FFFFFF"}},
+            hovertemplate=f"{t('portfolio_budget_axis_y1', lang)}: %{{y:,d}}<extra></extra>",
         ),
         secondary_y=False,
     )
@@ -206,13 +209,20 @@ def build_budget_impact_figure(
             y=curve_df["blue_carbon_tco2_yr"],
             mode="lines+markers",
             name=t("portfolio_budget_axis_y2", lang),
-            line={"color": "#0D9488", "width": 2.5, "dash": "dot"},
-            marker={"size": 7, "symbol": "diamond"},
-            hovertemplate=(
-                f"{t('portfolio_budget_axis_x', lang)}: %{{x:.2f}} M TL<br>"
-                f"{t('portfolio_budget_axis_y2', lang)}: %{{y:.2f}}"
-                "<extra></extra>"
-            ),
+            line={
+                "color": "#0D9488",
+                "width": 2.6,
+                "dash": "dot",
+                "shape": "spline",
+                "smoothing": 0.6,
+            },
+            marker={
+                "size": 7,
+                "symbol": "diamond",
+                "color": "#0D9488",
+                "line": {"width": 1.3, "color": "#FFFFFF"},
+            },
+            hovertemplate=f"{t('portfolio_budget_axis_y2', lang)}: %{{y:.2f}}<extra></extra>",
         ),
         secondary_y=True,
     )
@@ -221,11 +231,20 @@ def build_budget_impact_figure(
         x=float(current_budget_tl) / 1_000_000.0,
         line_dash="dash",
         line_color="#D97706",
-        annotation_text=t(
-            "portfolio_budget_current_line",
-            lang,
-            budget=format_tl(current_budget_tl, lang),
-        ),
+        line_width=1.6,
+        annotation={
+            "text": t(
+                "portfolio_budget_current_line",
+                lang,
+                budget=format_tl(current_budget_tl, lang),
+            ),
+            "bgcolor": "#FFFBEB",
+            "bordercolor": "#D97706",
+            "borderwidth": 1,
+            "borderpad": 4,
+            "yshift": 10,
+            "font": {"size": 11, "color": "#B45309"},
+        },
         annotation_position="top left",
     )
 
@@ -233,13 +252,13 @@ def build_budget_impact_figure(
     fig.update_yaxes(title_text=t("portfolio_budget_axis_y1", lang), secondary_y=False)
     fig.update_yaxes(title_text=t("portfolio_budget_axis_y2", lang), secondary_y=True)
     fig.update_layout(
-        title=t("portfolio_budget_curve_title", lang),
-        font={"family": "Inter, sans-serif", "color": "#0F2942"},
+        title={"text": t("portfolio_budget_curve_title", lang)},
         legend={"orientation": "h", "yanchor": "bottom", "y": -0.20, "xanchor": "center", "x": 0.5},
-        margin={"l": 50, "r": 50, "t": 48, "b": 70},
+        margin={"l": 50, "r": 50, "t": 54, "b": 70},
         height=470,
-        template="plotly_white",
     )
+    apply_editorial_plotly_theme(fig, hovermode="x unified", show_xgrid=False)
+    fig.update_yaxes(showgrid=False, secondary_y=True)
     return fig
 
 
@@ -257,20 +276,19 @@ def build_cost_breakdown_figures(
         go.Bar(
             x=type_labels,
             y=type_vals,
-            marker_color=type_colors,
+            marker={"color": type_colors, "line": {"width": 0}},
             text=[format_tl(v, lang) for v in type_vals],
             textposition="auto",
             hovertemplate="%{x}<br>%{text}<extra></extra>",
         )
     )
     fig_type.update_layout(
-        title=t("portfolio_breakdown_type_title", lang),
+        title={"text": t("portfolio_breakdown_type_title", lang)},
         yaxis_title=t("col_cost_tl", lang),
-        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         margin={"l": 48, "r": 16, "t": 48, "b": 55},
         height=430,
-        template="plotly_white",
     )
+    apply_editorial_plotly_theme(fig_type, hovermode="closest", show_xgrid=False)
 
     reg_items = sorted(selected_res.cost_by_region.items(), key=lambda kv: kv[1], reverse=False)
     reg_labels = [region_label(k, lang) for k, _ in reg_items]
@@ -281,20 +299,20 @@ def build_cost_breakdown_figures(
             x=reg_vals,
             y=reg_labels,
             orientation="h",
-            marker_color="#0F4C81",
+            marker={"color": "#0F4C81", "line": {"width": 0}},
             text=[format_tl(v, lang) for v in reg_vals],
             textposition="auto",
             hovertemplate="%{y}<br>%{text}<extra></extra>",
         )
     )
     fig_region.update_layout(
-        title=t("portfolio_breakdown_region_title", lang),
+        title={"text": t("portfolio_breakdown_region_title", lang)},
         xaxis_title=t("col_cost_tl", lang),
-        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         margin={"l": 120, "r": 20, "t": 48, "b": 48},
         height=430,
-        template="plotly_white",
     )
+    apply_editorial_plotly_theme(fig_region, hovermode="closest", show_xgrid=True)
+    fig_region.update_yaxes(showgrid=False)
     return fig_type, fig_region
 
 
@@ -343,6 +361,8 @@ def render_portfolio_tab(
                     help=t("portfolio_budget_help", lang),
                 )
             )
+            render_budget_currency_ribbon(budget_tl, lang=lang)
+
             lambda_pinna = float(
                 st.slider(
                     t("portfolio_lambda_label", lang),
@@ -402,8 +422,8 @@ def render_portfolio_tab(
                     "delta": t(
                         "portfolio_kpi_cost_sub",
                         lang,
+                        eur=format_approx_eur(selected_res.total_cost_tl, lang),
                         pct=format_number(selected_res.budget_utilization_pct, 1, lang),
-                        rem=format_tl(selected_res.remaining_budget_tl, lang),
                     ),
                     "help": t("portfolio_kpi_cost_help", lang),
                 },
@@ -442,19 +462,30 @@ def render_portfolio_tab(
         )
 
         with st.container(border=True):
-            view_pareto, view_budget, view_breakdown = st.tabs(
+            view_pareto, view_budget, view_breakdown, view_table = st.tabs(
                 [
                     t("portfolio_view_pareto", lang),
                     t("portfolio_view_budget", lang),
                     t("portfolio_view_breakdown", lang),
+                    t("portfolio_view_table", lang, n=selected_res.n_packages),
                 ]
             )
             with view_pareto:
                 fig_pareto = build_pareto_figure(pareto_res, selected_res, lang=lang)
-                st.plotly_chart(fig_pareto, width="stretch", key=f"portfolio_pareto_{lang}")
+                st.plotly_chart(
+                    fig_pareto,
+                    width="stretch",
+                    config=PLOTLY_CHART_CONFIG,
+                    key=f"portfolio_pareto_{lang}",
+                )
             with view_budget:
                 fig_curve = build_budget_impact_figure(budget_curve_df, budget_tl, lang=lang)
-                st.plotly_chart(fig_curve, width="stretch", key=f"portfolio_budget_curve_{lang}")
+                st.plotly_chart(
+                    fig_curve,
+                    width="stretch",
+                    config=PLOTLY_CHART_CONFIG,
+                    key=f"portfolio_budget_curve_{lang}",
+                )
             with view_breakdown:
                 if selected_res.selected_packages.empty:
                     st.info(t("portfolio_empty_selection", lang))
@@ -462,19 +493,31 @@ def render_portfolio_tab(
                     fig_type, fig_region = build_cost_breakdown_figures(selected_res, lang=lang)
                     b_left, b_right = st.columns(2)
                     with b_left:
-                        st.plotly_chart(fig_type, width="stretch", key=f"portfolio_type_bar_{lang}")
+                        st.plotly_chart(
+                            fig_type,
+                            width="stretch",
+                            config=PLOTLY_CHART_CONFIG,
+                            key=f"portfolio_type_bar_{lang}",
+                        )
                     with b_right:
-                        st.plotly_chart(fig_region, width="stretch", key=f"portfolio_region_bar_{lang}")
-
-        with st.expander(
-            t("portfolio_table_expander", lang, n=selected_res.n_packages),
-            expanded=False,
-        ):
-            if selected_res.selected_packages.empty:
-                st.info(t("portfolio_empty_selection", lang))
-            else:
-                st.dataframe(
-                    _build_selected_packages_table(selected_res.selected_packages, lang),
-                    width="stretch",
-                    hide_index=True,
-                )
+                        st.plotly_chart(
+                            fig_region,
+                            width="stretch",
+                            config=PLOTLY_CHART_CONFIG,
+                            key=f"portfolio_region_bar_{lang}",
+                        )
+            with view_table:
+                if selected_res.selected_packages.empty:
+                    st.info(t("portfolio_empty_selection", lang))
+                else:
+                    packages_display = _build_selected_packages_table(
+                        selected_res.selected_packages,
+                        lang,
+                    )
+                    render_csv_download_button(
+                        packages_display,
+                        filename="marmara_pina_selected_portfolio.csv",
+                        key=f"portfolio_csv_{lang}",
+                        lang=lang,
+                    )
+                    st.dataframe(packages_display, width="stretch", height=440, hide_index=True)

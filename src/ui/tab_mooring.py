@@ -17,8 +17,11 @@ from src.models.eco_mooring import (
     solve_eco_mooring_mclp,
 )
 from src.ui.components import (
+    format_approx_eur,
     format_number,
     format_tl,
+    render_budget_currency_ribbon,
+    render_csv_download_button,
     render_kpi_row,
     sanitize_canonical_state,
 )
@@ -139,6 +142,8 @@ def render_mooring_tab(
                     help=t("mooring_budget_help", lang),
                 )
             )
+            render_budget_currency_ribbon(budget_tl, lang=lang)
+
             k_max = int(
                 st.slider(
                     t("mooring_kmax_label", lang),
@@ -172,6 +177,7 @@ def render_mooring_tab(
                     help=t("mooring_spacing_help", lang),
                 )
             )
+
             sanitize_canonical_state(mode_widget_key, mode_keys, canonical_mode)
             if st.session_state.get(mode_widget_key) != canonical_mode:
                 st.session_state[mode_widget_key] = canonical_mode
@@ -263,6 +269,7 @@ def render_mooring_tab(
                     "delta": t(
                         "mooring_kpi_cost_sub",
                         lang,
+                        eur=format_approx_eur(kpis.total_cost_tl, lang),
                         pct=format_number(kpis.budget_utilization_pct, 1, lang),
                     ),
                     "help": t("mooring_kpi_cost_help", lang),
@@ -292,31 +299,46 @@ def render_mooring_tab(
         )
 
         with st.container(border=True):
-            fmap = build_mooring_map(
-                result=result,
-                habitats=habitats,
-                all_candidates=candidates_df,
-                lang=lang,
+            view_map, view_buoys, view_cov = st.tabs(
+                [
+                    t("mooring_view_map", lang),
+                    t("mooring_view_buoys", lang, n=kpis.n_selected_buoys),
+                    t(
+                        "mooring_view_coverage",
+                        lang,
+                        covered=kpis.n_covered_stations,
+                        total=kpis.total_stations,
+                    ),
+                ]
             )
-            render_folium_map(fmap, key=f"mooring_map_{lang}", height=490)
-
-        with st.expander(
-            t("mooring_tables_expander", lang, n_buoys=kpis.n_selected_buoys),
-            expanded=False,
-        ):
-            st.markdown(f"**{t('mooring_selected_table_title', lang)}**")
-            if result.selected_candidates.empty:
-                st.info(t("mooring_empty_selection", lang))
-            else:
-                st.dataframe(
-                    _build_selected_buoys_table(result.selected_candidates, lang),
-                    width="stretch",
-                    hide_index=True,
+            with view_map:
+                fmap = build_mooring_map(
+                    result=result,
+                    habitats=habitats,
+                    all_candidates=candidates_df,
+                    lang=lang,
                 )
+                render_folium_map(fmap, key=f"mooring_map_{lang}", height=490)
 
-            st.markdown(f"**{t('mooring_coverage_table_title', lang)}**")
-            st.dataframe(
-                _build_station_coverage_table(result.station_coverage, lang),
-                width="stretch",
-                hide_index=True,
-            )
+            with view_buoys:
+                if result.selected_candidates.empty:
+                    st.info(t("mooring_empty_selection", lang))
+                else:
+                    buoys_display = _build_selected_buoys_table(result.selected_candidates, lang)
+                    render_csv_download_button(
+                        buoys_display,
+                        filename="marmara_pina_selected_buoys.csv",
+                        key=f"mooring_buoys_csv_{lang}",
+                        lang=lang,
+                    )
+                    st.dataframe(buoys_display, width="stretch", height=440, hide_index=True)
+
+            with view_cov:
+                cov_display = _build_station_coverage_table(result.station_coverage, lang)
+                render_csv_download_button(
+                    cov_display,
+                    filename="marmara_pina_station_coverage.csv",
+                    key=f"mooring_cov_csv_{lang}",
+                    lang=lang,
+                )
+                st.dataframe(cov_display, width="stretch", height=440, hide_index=True)

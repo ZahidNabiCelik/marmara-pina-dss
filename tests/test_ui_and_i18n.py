@@ -10,6 +10,7 @@ import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from src.config import (
+    APPROX_EUR_TO_TL,
     UNIT_COST_ASSUMPTIONS,
     VALID_INTERVENTION_TYPES,
     VALID_REGIONS,
@@ -32,8 +33,10 @@ from src.models.portfolio import (
     solve_portfolio_weighted,
 )
 from src.ui.components import (
+    EDITORIAL_CHART_PALETTE,
     build_scientific_constants_dataframe,
     build_unit_cost_dataframe,
+    format_approx_eur,
     format_normalized_weights_summary,
     format_number,
     format_tl,
@@ -118,6 +121,9 @@ def test_formatters_and_methodology_tables() -> None:
     """Currency/number formatting, normalized summary, and methodology tables are clean."""
     assert format_tl(1_250_000, "tr") == "1.250.000 TL"
     assert format_tl(1_250_000, "en") == "1,250,000 TL"
+    expected_eur = round(3_000_000.0 / APPROX_EUR_TO_TL)
+    assert format_approx_eur(3_000_000.0, "tr") == f"€{expected_eur:,}".replace(",", ".")
+    assert format_approx_eur(3_000_000.0, "en") == f"€{expected_eur:,}"
     assert format_number(54.75, decimals=2, lang="tr") == "54,75"
     assert format_number(54.75, decimals=2, lang="en") == "54.75"
 
@@ -204,6 +210,10 @@ def test_plotly_builders_and_pareto_hover_no_placeholder_lambda() -> None:
         lang="en",
     )
     assert len(fig_sens.data) == 8
+    assert fig_sens.layout.hovermode == "x unified"
+    assert fig_sens.layout.paper_bgcolor == "rgba(0,0,0,0)"
+    assert fig_sens.data[0].line.shape == "spline"
+    assert fig_sens.data[0].line.color == EDITORIAL_CHART_PALETTE[0]
 
     sel_res = solve_portfolio_weighted(ds.interventions, budget_tl=8_000_000.0, lambda_pinna=0.65)
     pareto_res = compute_pareto_frontier(ds.interventions, budget_tl=8_000_000.0, n_points=10)
@@ -211,6 +221,7 @@ def test_plotly_builders_and_pareto_hover_no_placeholder_lambda() -> None:
 
     fig_pareto = build_pareto_figure(pareto_res, sel_res, lang="tr")
     assert len(fig_pareto.data) == 2
+    assert fig_pareto.layout.paper_bgcolor == "rgba(0,0,0,0)"
     frontier_trace = fig_pareto.data[0]
     selected_trace = fig_pareto.data[1]
 
@@ -222,6 +233,8 @@ def test_plotly_builders_and_pareto_hover_no_placeholder_lambda() -> None:
 
     fig_curve = build_budget_impact_figure(curve_df, 8_000_000.0, lang="en")
     assert len(fig_curve.data) == 2
+    assert fig_curve.layout.hovermode == "x unified"
+    assert fig_curve.data[0].line.shape == "spline"
 
     fig_type, fig_reg = build_cost_breakdown_figures(sel_res, lang="tr")
     assert len(fig_type.data) == 1
@@ -237,16 +250,24 @@ def test_streamlit_apptest_lang_switch_and_cross_tab_regressions() -> None:
 
     assert len(at.sidebar) == 0
     assert at.segmented_control(key="lang_selector").value == "tr"
-    assert {"Koruma Önceliği", "Mapa-Şamandıra Yerleşimi", "Restorasyon Portföyü"}.issubset(
-        {tab.label for tab in at.tabs}
-    )
+    assert {
+        "Koruma Önceliği",
+        "Mapa-Şamandıra Yerleşimi",
+        "Restorasyon Portföyü",
+        "Mekânsal Harita",
+        "Sıralama Tablosu (32)",
+    }.issubset({tab.label for tab in at.tabs})
 
     # 1. Switch TR -> EN via pill and verify re-clicking active pill (None) preserves 'en'
     at.segmented_control(key="lang_selector").set_value("en").run()
     assert not at.exception, f"Failed switching TR -> EN: {at.exception}"
-    assert {"Conservation Priority", "Eco-Mooring Placement", "Restoration Portfolio"}.issubset(
-        {tab.label for tab in at.tabs}
-    )
+    assert {
+        "Conservation Priority",
+        "Eco-Mooring Placement",
+        "Restoration Portfolio",
+        "Spatial Map",
+        "Ranking Table (32)",
+    }.issubset({tab.label for tab in at.tabs})
 
     at.segmented_control(key="lang_selector").set_value(None).run()
     assert not at.exception, f"Active language pill click returned None error: {at.exception}"

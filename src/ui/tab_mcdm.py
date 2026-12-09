@@ -22,8 +22,12 @@ from src.models.mcdm import (
 )
 from src.ui.components import (
     CONSERVATION_CLASS_COLORS,
+    EDITORIAL_CHART_PALETTE,
+    PLOTLY_CHART_CONFIG,
+    apply_editorial_plotly_theme,
     format_normalized_weights_summary,
     format_number,
+    render_csv_download_button,
     render_kpi_row,
     sanitize_canonical_state,
 )
@@ -158,7 +162,7 @@ def build_quadrant_scatter_figure(
                 marker={
                     "color": CONSERVATION_CLASS_COLORS[cls_code],
                     "size": [max(10.0, min(28.0, 7.0 + float(p) / 9.0)) for p in sub["pinna_count"]],
-                    "line": {"width": 1.2, "color": "#FFFFFF"},
+                    "line": {"width": 1.4, "color": "#FFFFFF"},
                     "opacity": 0.90,
                 },
                 customdata=customdata,
@@ -175,9 +179,9 @@ def build_quadrant_scatter_figure(
             )
         )
 
-    fig.add_vline(x=e_mid, line_dash="dot", line_color="#94A3B8", line_width=1.4)
-    fig.add_vline(x=e_high, line_dash="dash", line_color="#0F2942", line_width=1.5)
-    fig.add_hline(y=p_high, line_dash="dash", line_color="#DC2626", line_width=1.5)
+    fig.add_vline(x=e_mid, line_dash="dot", line_color="#94A3B8", line_width=1.3)
+    fig.add_vline(x=e_high, line_dash="dash", line_color="#0F2942", line_width=1.4)
+    fig.add_hline(y=p_high, line_dash="dash", line_color="#DC2626", line_width=1.4)
 
     fig.add_annotation(
         x=0.96, y=0.97, text=t("mcdm_quad_critical", lang), showarrow=False,
@@ -201,18 +205,16 @@ def build_quadrant_scatter_figure(
     )
 
     fig.update_layout(
-        title=t("mcdm_quadrant_title", lang),
+        title={"text": t("mcdm_quadrant_title", lang)},
         xaxis_title=t("mcdm_axis_eco", lang),
         yaxis_title=t("mcdm_axis_pressure", lang),
         xaxis={"range": [0.0, 1.02]},
         yaxis={"range": [0.0, 1.02]},
-        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         legend={"orientation": "h", "yanchor": "bottom", "y": -0.20, "xanchor": "center", "x": 0.5},
         margin={"l": 48, "r": 20, "t": 48, "b": 70},
         height=490,
-        template="plotly_white",
     )
-    return fig
+    return apply_editorial_plotly_theme(fig, hovermode="closest", show_xgrid=True)
 
 
 def build_sensitivity_figure(
@@ -222,7 +224,7 @@ def build_sensitivity_figure(
     lang: str = DEFAULT_LANGUAGE,
     top_n: int = 8,
 ) -> go.Figure:
-    """Plot priority score trajectories across target criterion weight for top stations."""
+    """Plot smooth priority score trajectories across target criterion weight."""
     mean_scores = (
         sensitivity_df.groupby("station_id", as_index=False)["priority_score"]
         .mean()
@@ -231,47 +233,65 @@ def build_sensitivity_figure(
     top_ids = mean_scores["station_id"].head(top_n).tolist()
 
     fig = go.Figure()
-    for sid in top_ids:
+    for idx, sid in enumerate(top_ids):
         sub = sensitivity_df.loc[sensitivity_df["station_id"] == sid].sort_values("criterion_weight")
         sname = str(sub["station_name"].iloc[0])
+        color = EDITORIAL_CHART_PALETTE[idx % len(EDITORIAL_CHART_PALETTE)]
+        is_top_three = idx < 3
         fig.add_trace(
             go.Scatter(
                 x=sub["criterion_weight"],
                 y=sub["priority_score"],
                 mode="lines+markers",
                 name=f"{sid} · {sname}",
+                line={
+                    "color": color,
+                    "width": 2.8 if is_top_three else 1.7,
+                    "shape": "spline",
+                    "smoothing": 0.6,
+                },
+                marker={
+                    "size": 7 if is_top_three else 5,
+                    "color": color,
+                    "line": {"width": 1.2, "color": "#FFFFFF"},
+                },
                 customdata=sub["rank"],
                 hovertemplate=(
-                    f"<b>{sid} — {sname}</b><br>"
-                    f"{criterion_label(target_criterion, lang)}: %{{x:.2f}}<br>"
-                    f"{t('col_priority_score', lang)}: %{{y:.3f}}<br>"
-                    f"{t('col_rank', lang)}: #%{{customdata}}"
+                    f"<b>{sid} — {sname}</b>: %{{y:.3f}} (#%{{customdata}})"
                     "<extra></extra>"
                 ),
             )
         )
 
+    badge_text = t(
+        "mcdm_sensitivity_current_weight",
+        lang,
+        pct=format_number(current_weight * 100.0, 1, lang),
+    )
     fig.add_vline(
         x=float(current_weight),
         line_dash="dash",
         line_color="#0D9488",
-        annotation_text=t(
-            "mcdm_sensitivity_current_weight",
-            lang,
-            pct=format_number(current_weight * 100.0, 1, lang),
-        ),
+        line_width=1.6,
+        annotation={
+            "text": badge_text,
+            "bgcolor": "#F0FDFA",
+            "bordercolor": "#0D9488",
+            "borderwidth": 1,
+            "borderpad": 4,
+            "yshift": 10,
+            "font": {"size": 11, "color": "#0F766E"},
+        },
         annotation_position="top right",
     )
     fig.update_layout(
-        title=t("mcdm_sensitivity_chart_title", lang),
+        title={"text": t("mcdm_sensitivity_chart_title", lang)},
         xaxis_title=f"{t('mcdm_sensitivity_axis_x', lang)} ({criterion_label(target_criterion, lang)})",
         yaxis_title=t("mcdm_sensitivity_axis_y", lang),
-        font={"family": "Inter, sans-serif", "color": "#0F2942"},
-        margin={"l": 48, "r": 20, "t": 48, "b": 48},
+        margin={"l": 48, "r": 20, "t": 54, "b": 48},
         height=420,
-        template="plotly_white",
     )
-    return fig
+    return apply_editorial_plotly_theme(fig, hovermode="x unified", show_xgrid=False)
 
 
 def _build_localized_ranking_table(df: pd.DataFrame, lang: str) -> pd.DataFrame:
@@ -313,7 +333,6 @@ def render_mcdm_tab(
         with st.container(border=True):
             st.subheader(t("mcdm_controls_title", lang), help=t("mcdm_controls_help", lang))
 
-            # Defensive sync before rendering language-scoped selectbox
             sanitize_canonical_state(preset_widget_key, preset_keys, canonical_preset)
             if st.session_state.get(preset_widget_key) != canonical_preset:
                 st.session_state[preset_widget_key] = canonical_preset
@@ -456,11 +475,12 @@ def render_mcdm_tab(
         )
 
         with st.container(border=True):
-            view_map, view_quad, view_sens = st.tabs(
+            view_map, view_quad, view_sens, view_table = st.tabs(
                 [
                     t("mcdm_view_map", lang),
                     t("mcdm_view_quadrant", lang),
                     t("mcdm_view_sensitivity", lang),
+                    t("mcdm_view_table", lang, n=n_stations),
                 ]
             )
             with view_map:
@@ -468,7 +488,12 @@ def render_mcdm_tab(
                 render_folium_map(fmap, key=f"mcdm_map_{lang}", height=490)
             with view_quad:
                 fig_quad = build_quadrant_scatter_figure(mcdm_res, lang=lang)
-                st.plotly_chart(fig_quad, width="stretch", key=f"mcdm_quadrant_{lang}")
+                st.plotly_chart(
+                    fig_quad,
+                    width="stretch",
+                    config=PLOTLY_CHART_CONFIG,
+                    key=f"mcdm_quadrant_{lang}",
+                )
             with view_sens:
                 crit_keys = list(CRITERIA_ORDER)
                 canonical_crit = sanitize_canonical_state(
@@ -507,7 +532,12 @@ def render_mcdm_tab(
                     current_weight=norm_weights[target_crit],
                     lang=lang,
                 )
-                st.plotly_chart(fig_sens, width="stretch", key=f"mcdm_sensitivity_chart_{lang}")
+                st.plotly_chart(
+                    fig_sens,
+                    width="stretch",
+                    config=PLOTLY_CHART_CONFIG,
+                    key=f"mcdm_sensitivity_chart_{lang}",
+                )
 
                 stability_df = compute_rank_stability(sens_df)
                 stability_display = pd.DataFrame(
@@ -528,11 +558,14 @@ def render_mcdm_tab(
                 with st.expander(t("mcdm_stability_expander", lang), expanded=False):
                     st.dataframe(stability_display, width="stretch", hide_index=True)
 
-        with st.expander(t("mcdm_table_expander", lang, n=n_stations), expanded=False):
-            st.dataframe(
-                _build_localized_ranking_table(scored_df, lang),
-                width="stretch",
-                hide_index=True,
-            )
+            with view_table:
+                ranking_display = _build_localized_ranking_table(scored_df, lang)
+                render_csv_download_button(
+                    ranking_display,
+                    filename="marmara_pina_priority_ranking.csv",
+                    key=f"mcdm_csv_{lang}",
+                    lang=lang,
+                )
+                st.dataframe(ranking_display, width="stretch", height=440, hide_index=True)
 
     return mcdm_res
