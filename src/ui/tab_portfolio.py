@@ -165,6 +165,7 @@ def build_pareto_figure(
         title=t("portfolio_pareto_title", lang),
         xaxis_title=t("portfolio_pareto_axis_x", lang),
         yaxis_title=t("portfolio_pareto_axis_y", lang),
+        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         legend={"orientation": "h", "yanchor": "bottom", "y": -0.20, "xanchor": "center", "x": 0.5},
         margin={"l": 50, "r": 20, "t": 48, "b": 70},
         height=470,
@@ -233,6 +234,7 @@ def build_budget_impact_figure(
     fig.update_yaxes(title_text=t("portfolio_budget_axis_y2", lang), secondary_y=True)
     fig.update_layout(
         title=t("portfolio_budget_curve_title", lang),
+        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         legend={"orientation": "h", "yanchor": "bottom", "y": -0.20, "xanchor": "center", "x": 0.5},
         margin={"l": 50, "r": 50, "t": 48, "b": 70},
         height=470,
@@ -264,6 +266,7 @@ def build_cost_breakdown_figures(
     fig_type.update_layout(
         title=t("portfolio_breakdown_type_title", lang),
         yaxis_title=t("col_cost_tl", lang),
+        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         margin={"l": 48, "r": 16, "t": 48, "b": 55},
         height=430,
         template="plotly_white",
@@ -287,6 +290,7 @@ def build_cost_breakdown_figures(
     fig_region.update_layout(
         title=t("portfolio_breakdown_region_title", lang),
         xaxis_title=t("col_cost_tl", lang),
+        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         margin={"l": 120, "r": 20, "t": 48, "b": 48},
         height=430,
         template="plotly_white",

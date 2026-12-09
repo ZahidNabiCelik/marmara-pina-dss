@@ -16,7 +16,12 @@ from src.models.eco_mooring import (
     EcoMooringResult,
     solve_eco_mooring_mclp,
 )
-from src.ui.components import format_number, format_tl, render_kpi_row
+from src.ui.components import (
+    format_number,
+    format_tl,
+    render_kpi_row,
+    sanitize_canonical_state,
+)
 from src.ui.i18n import DEFAULT_LANGUAGE, region_label, t, weight_mode_label
 from src.ui.maps import build_mooring_map, render_folium_map
 
@@ -87,6 +92,21 @@ def _build_station_coverage_table(cov_df: pd.DataFrame, lang: str) -> pd.DataFra
     )
 
 
+def _on_weight_mode_change(widget_key: str) -> None:
+    """Validate selected demand weight mode key and persist canonical code."""
+    mode_keys = list(VALID_WEIGHT_MODES)
+    raw = st.session_state.get(widget_key)
+    if raw in mode_keys:
+        st.session_state["mooring_weight_mode_code"] = str(raw)
+    else:
+        fallback = sanitize_canonical_state(
+            "mooring_weight_mode_code",
+            mode_keys,
+            VALID_WEIGHT_MODES[0],
+        )
+        st.session_state[widget_key] = fallback
+
+
 def render_mooring_tab(
     scored_stations_df: pd.DataFrame,
     candidates_df: pd.DataFrame,
@@ -94,6 +114,14 @@ def render_mooring_tab(
     lang: str = DEFAULT_LANGUAGE,
 ) -> None:
     """Render Eco-Mooring MCLP in a 30/70 split-screen geospatial layout."""
+    mode_keys = list(VALID_WEIGHT_MODES)
+    canonical_mode = sanitize_canonical_state(
+        "mooring_weight_mode_code",
+        mode_keys,
+        VALID_WEIGHT_MODES[0],
+    )
+    mode_widget_key = f"mooring_weight_mode_{lang}"
+
     ctrl_col, viz_col = st.columns([3, 7], gap="large")
 
     with ctrl_col:
@@ -144,16 +172,24 @@ def render_mooring_tab(
                     help=t("mooring_spacing_help", lang),
                 )
             )
-            weight_mode = str(
-                st.selectbox(
-                    t("mooring_weight_mode_label", lang),
-                    options=list(VALID_WEIGHT_MODES),
-                    index=0,
-                    format_func=lambda code: weight_mode_label(str(code), lang),
-                    key="mooring_weight_mode",
-                    help=t("mooring_weight_mode_help", lang),
-                )
+            sanitize_canonical_state(mode_widget_key, mode_keys, canonical_mode)
+            if st.session_state.get(mode_widget_key) != canonical_mode:
+                st.session_state[mode_widget_key] = canonical_mode
+
+            weight_mode_raw = st.selectbox(
+                t("mooring_weight_mode_label", lang),
+                options=mode_keys,
+                index=mode_keys.index(canonical_mode),
+                format_func=lambda code: weight_mode_label(str(code), lang),
+                key=mode_widget_key,
+                on_change=_on_weight_mode_change,
+                args=(mode_widget_key,),
+                help=t("mooring_weight_mode_help", lang),
             )
+            weight_mode = (
+                str(weight_mode_raw) if weight_mode_raw in mode_keys else canonical_mode
+            )
+            st.session_state["mooring_weight_mode_code"] = weight_mode
             if weight_mode == "mcdm_priority":
                 st.caption(t("mooring_mcdm_link_caption", lang))
 

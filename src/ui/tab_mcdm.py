@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 from typing import Any
 
 import pandas as pd
@@ -21,8 +22,10 @@ from src.models.mcdm import (
 )
 from src.ui.components import (
     CONSERVATION_CLASS_COLORS,
+    format_normalized_weights_summary,
     format_number,
     render_kpi_row,
+    sanitize_canonical_state,
 )
 from src.ui.i18n import (
     DEFAULT_LANGUAGE,
@@ -66,24 +69,56 @@ def _cached_weight_sensitivity(
     )
 
 
-def _sync_sliders_from_preset() -> None:
-    """Update criterion weight slider values in session_state when AHP preset changes."""
-    preset_key = str(st.session_state.get("mcdm_preset", "balanced"))
+def _sync_sliders_from_preset(preset_key: str) -> None:
+    """Update criterion weight slider values in session_state from a canonical AHP preset."""
     ahp_res = _cached_ahp_preset(preset_key)
     for crit in CRITERIA_ORDER:
         st.session_state[f"mcdm_slider_{crit}"] = round(ahp_res.weights[crit] * 100.0, 1)
 
 
-def _init_mcdm_session_state() -> None:
-    """Initialize preset and slider keys in session_state on first load."""
-    if "mcdm_preset" not in st.session_state:
-        st.session_state["mcdm_preset"] = "balanced"
-    preset_key = str(st.session_state["mcdm_preset"])
-    ahp_res = _cached_ahp_preset(preset_key)
+def _on_preset_change(widget_key: str) -> None:
+    """Validate selected preset key, store canonical code, and sync sliders."""
+    preset_keys = list(AHP_PRESETS.keys())
+    raw = st.session_state.get(widget_key)
+    if raw in preset_keys:
+        canonical = str(raw)
+    else:
+        canonical = sanitize_canonical_state("mcdm_preset_code", preset_keys, "balanced")
+        st.session_state[widget_key] = canonical
+    st.session_state["mcdm_preset_code"] = canonical
+    _sync_sliders_from_preset(canonical)
+
+
+def _on_sensitivity_criterion_change(widget_key: str) -> None:
+    """Validate selected sensitivity criterion key and guard against segmented_control None."""
+    crit_keys = list(CRITERIA_ORDER)
+    raw = st.session_state.get(widget_key)
+    if raw in crit_keys:
+        st.session_state["mcdm_sensitivity_criterion_code"] = str(raw)
+    else:
+        fallback = sanitize_canonical_state(
+            "mcdm_sensitivity_criterion_code",
+            crit_keys,
+            CRITERIA_ORDER[0],
+        )
+        st.session_state[widget_key] = fallback
+
+
+def _init_mcdm_session_state() -> str:
+    """Initialize canonical preset and slider keys in session_state safely."""
+    preset_keys = list(AHP_PRESETS.keys())
+    canonical_preset = sanitize_canonical_state("mcdm_preset_code", preset_keys, "balanced")
+    sanitize_canonical_state(
+        "mcdm_sensitivity_criterion_code",
+        list(CRITERIA_ORDER),
+        CRITERIA_ORDER[0],
+    )
+    ahp_res = _cached_ahp_preset(canonical_preset)
     for crit in CRITERIA_ORDER:
         key = f"mcdm_slider_{crit}"
         if key not in st.session_state:
             st.session_state[key] = round(ahp_res.weights[crit] * 100.0, 1)
+    return canonical_preset
 
 
 def build_quadrant_scatter_figure(
@@ -171,6 +206,7 @@ def build_quadrant_scatter_figure(
         yaxis_title=t("mcdm_axis_pressure", lang),
         xaxis={"range": [0.0, 1.02]},
         yaxis={"range": [0.0, 1.02]},
+        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         legend={"orientation": "h", "yanchor": "bottom", "y": -0.20, "xanchor": "center", "x": 0.5},
         margin={"l": 48, "r": 20, "t": 48, "b": 70},
         height=490,
@@ -230,6 +266,7 @@ def build_sensitivity_figure(
         title=t("mcdm_sensitivity_chart_title", lang),
         xaxis_title=f"{t('mcdm_sensitivity_axis_x', lang)} ({criterion_label(target_criterion, lang)})",
         yaxis_title=t("mcdm_sensitivity_axis_y", lang),
+        font={"family": "Inter, sans-serif", "color": "#0F2942"},
         margin={"l": 48, "r": 20, "t": 48, "b": 48},
         height=420,
         template="plotly_white",
@@ -266,23 +303,36 @@ def render_mcdm_tab(
     lang: str = DEFAULT_LANGUAGE,
 ) -> MCDMResult:
     """Render Module 1 in a 30/70 split-screen geospatial layout and return MCDMResult."""
-    _init_mcdm_session_state()
+    canonical_preset = _init_mcdm_session_state()
+    preset_keys = list(AHP_PRESETS.keys())
+    preset_widget_key = f"mcdm_preset_{lang}"
 
     ctrl_col, viz_col = st.columns([3, 7], gap="large")
-    preset_keys = list(AHP_PRESETS.keys())
 
     with ctrl_col:
         with st.container(border=True):
             st.subheader(t("mcdm_controls_title", lang), help=t("mcdm_controls_help", lang))
-            selected_preset = st.selectbox(
+
+            # Defensive sync before rendering language-scoped selectbox
+            sanitize_canonical_state(preset_widget_key, preset_keys, canonical_preset)
+            if st.session_state.get(preset_widget_key) != canonical_preset:
+                st.session_state[preset_widget_key] = canonical_preset
+
+            selected_preset_raw = st.selectbox(
                 t("mcdm_preset_label", lang),
                 options=preset_keys,
-                key="mcdm_preset",
+                index=preset_keys.index(canonical_preset),
+                key=preset_widget_key,
                 format_func=lambda code: ahp_preset_label(str(code), lang),
-                on_change=_sync_sliders_from_preset,
+                on_change=_on_preset_change,
+                args=(preset_widget_key,),
                 help=t("mcdm_preset_help", lang),
             )
-            preset_ahp = _cached_ahp_preset(str(selected_preset))
+            selected_preset = (
+                str(selected_preset_raw) if selected_preset_raw in preset_keys else canonical_preset
+            )
+            st.session_state["mcdm_preset_code"] = selected_preset
+            preset_ahp = _cached_ahp_preset(selected_preset)
 
             raw_weights: dict[str, float] = {}
             for crit in CRITERIA_ORDER:
@@ -304,11 +354,9 @@ def render_mcdm_tab(
             else:
                 norm_weights = {crit: raw_weights[crit] / total_raw for crit in CRITERIA_ORDER}
 
-            norm_summary = " · ".join(
-                f"{format_number(norm_weights[c] * 100.0, 0, lang)}%" for c in CRITERIA_ORDER
-            )
+            norm_summary = format_normalized_weights_summary(norm_weights, CRITERIA_ORDER, lang)
             st.caption(
-                f"{t('mcdm_norm_weight', lang, pct=norm_summary)}",
+                t("mcdm_norm_weight", lang, summary=norm_summary),
                 help=t("mcdm_sliders_help", lang),
             )
 
@@ -320,44 +368,44 @@ def render_mcdm_tab(
                 if preset_ahp.is_consistent
                 else t("mcdm_cr_inconsistent", lang)
             )
-            delta_txt = (
+            badge_txt = (
                 f"{status_lbl} · {t('mcdm_cr_manual_tag', lang)}"
                 if is_manual
                 else status_lbl
             )
-            st.metric(
-                label=t("mcdm_cr_label", lang),
-                value=format_number(preset_ahp.cr, 4, lang),
-                delta=delta_txt,
-                delta_color="off",
-                help=t("mcdm_cr_help", lang),
-                border=True,
-            )
-            st.caption(
-                t(
-                    "mcdm_cr_metrics",
-                    lang,
-                    ci=format_number(preset_ahp.ci, 4, lang),
-                    lmax=format_number(preset_ahp.lambda_max, 4, lang),
-                )
+            warn_cls = "" if preset_ahp.is_consistent else " cr-warn"
+            cr_val_str = format_number(preset_ahp.cr, 4, lang)
+            ci_lmax_str = t(
+                "mcdm_cr_metrics",
+                lang,
+                ci=format_number(preset_ahp.ci, 4, lang),
+                lmax=format_number(preset_ahp.lambda_max, 4, lang),
             )
 
-            target_crit = str(
-                st.selectbox(
-                    t("mcdm_sensitivity_criterion_label", lang),
-                    options=list(CRITERIA_ORDER),
-                    format_func=lambda code: criterion_label(str(code), lang),
-                    key="mcdm_sensitivity_target",
-                    help=t("mcdm_sensitivity_criterion_help", lang),
-                )
+            st.caption(t("mcdm_cr_label", lang), help=t("mcdm_cr_help", lang))
+            st.markdown(
+                (
+                    f'<div class="cr-status-strip{warn_cls}">'
+                    '<div class="cr-strip-top">'
+                    f'<span>CR = {html.escape(cr_val_str)}</span>'
+                    f'<span class="cr-strip-badge">{html.escape(badge_txt)}</span>'
+                    "</div>"
+                    f'<div class="cr-strip-sub">{html.escape(ci_lmax_str)}</div>'
+                    "</div>"
+                ),
+                unsafe_allow_html=True,
             )
 
     weights_tuple = tuple((crit, round(norm_weights[crit], 6)) for crit in CRITERIA_ORDER)
     mcdm_res = _cached_mcdm_analysis(stations_df, weights_tuple)
     scored_df = mcdm_res.scored_stations
 
+    n_stations = len(scored_df)
+    n_regions = int(scored_df["region"].nunique())
     n_critical = int((scored_df["conservation_class"] == "critical_intervention").sum())
     n_absolute = int((scored_df["conservation_class"] == "absolute_protection").sum())
+    critical_pct = (100.0 * n_critical / n_stations) if n_stations > 0 else 0.0
+    absolute_pct = (100.0 * n_absolute / n_stations) if n_stations > 0 else 0.0
     total_pinna = int(scored_df["pinna_count"].sum())
     total_carbon = float(scored_df["blue_carbon_tco2_yr"].sum())
 
@@ -366,27 +414,42 @@ def render_mcdm_tab(
             [
                 {
                     "label": t("mcdm_kpi_stations", lang),
-                    "value": format_number(len(scored_df), 0, lang),
+                    "value": format_number(n_stations, 0, lang),
+                    "delta": t("mcdm_kpi_stations_sub", lang, n=n_regions),
+                    "delta_arrow": "off",
                     "help": t("mcdm_kpi_stations_help", lang),
                 },
                 {
                     "label": t("mcdm_kpi_critical", lang),
                     "value": format_number(n_critical, 0, lang),
+                    "delta": t(
+                        "mcdm_kpi_share_sub",
+                        lang,
+                        pct=format_number(critical_pct, 1, lang),
+                    ),
+                    "delta_arrow": "off",
                     "help": t("mcdm_kpi_critical_help", lang),
                 },
                 {
                     "label": t("mcdm_kpi_absolute", lang),
                     "value": format_number(n_absolute, 0, lang),
+                    "delta": t(
+                        "mcdm_kpi_share_sub",
+                        lang,
+                        pct=format_number(absolute_pct, 1, lang),
+                    ),
+                    "delta_arrow": "off",
                     "help": t("mcdm_kpi_absolute_help", lang),
                 },
                 {
-                    "label": t("mcdm_kpi_pinna_carbon", lang),
+                    "label": t("mcdm_kpi_pinna", lang),
                     "value": format_number(total_pinna, 0, lang),
                     "delta": t(
                         "mcdm_kpi_carbon_sub",
                         lang,
                         carbon=format_number(total_carbon, 1, lang),
                     ),
+                    "delta_arrow": "off",
                     "help": t("mcdm_kpi_pinna_carbon_help", lang),
                 },
             ]
@@ -407,6 +470,36 @@ def render_mcdm_tab(
                 fig_quad = build_quadrant_scatter_figure(mcdm_res, lang=lang)
                 st.plotly_chart(fig_quad, width="stretch", key=f"mcdm_quadrant_{lang}")
             with view_sens:
+                crit_keys = list(CRITERIA_ORDER)
+                canonical_crit = sanitize_canonical_state(
+                    "mcdm_sensitivity_criterion_code",
+                    crit_keys,
+                    CRITERIA_ORDER[0],
+                )
+                sens_widget_key = f"mcdm_sensitivity_target_{lang}"
+                sanitize_canonical_state(sens_widget_key, crit_keys, canonical_crit)
+                if st.session_state.get(sens_widget_key) != canonical_crit:
+                    st.session_state[sens_widget_key] = canonical_crit
+
+                selected_crit_raw = st.segmented_control(
+                    t("mcdm_sensitivity_criterion_label", lang),
+                    options=crit_keys,
+                    default=canonical_crit,
+                    selection_mode="single",
+                    format_func=lambda code: criterion_label(str(code), lang),
+                    key=sens_widget_key,
+                    on_change=_on_sensitivity_criterion_change,
+                    args=(sens_widget_key,),
+                    help=t("mcdm_sensitivity_criterion_help", lang),
+                    width="stretch",
+                )
+                target_crit = (
+                    str(selected_crit_raw)
+                    if selected_crit_raw in crit_keys
+                    else canonical_crit
+                )
+                st.session_state["mcdm_sensitivity_criterion_code"] = target_crit
+
                 sens_df = _cached_weight_sensitivity(stations_df, target_crit, weights_tuple)
                 fig_sens = build_sensitivity_figure(
                     sens_df,
@@ -435,7 +528,7 @@ def render_mcdm_tab(
                 with st.expander(t("mcdm_stability_expander", lang), expanded=False):
                     st.dataframe(stability_display, width="stretch", hide_index=True)
 
-        with st.expander(t("mcdm_table_expander", lang, n=len(scored_df)), expanded=False):
+        with st.expander(t("mcdm_table_expander", lang, n=n_stations), expanded=False):
             st.dataframe(
                 _build_localized_ranking_table(scored_df, lang),
                 width="stretch",

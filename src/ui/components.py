@@ -1,4 +1,4 @@
-"""Shared corporate palettes, formatters, KPI cards, and methodology popover."""
+"""Shared corporate palettes, formatters, canonical state helpers, KPI cards, and CSS."""
 
 from __future__ import annotations
 
@@ -43,6 +43,19 @@ INTERVENTION_TYPE_COLORS: dict[str, str] = {
 }
 
 
+def sanitize_canonical_state(
+    state_key: str,
+    valid_options: Sequence[str],
+    default: str,
+) -> str:
+    """Ensure st.session_state[state_key] holds a valid canonical key, resetting otherwise."""
+    current = st.session_state.get(state_key)
+    if current in valid_options:
+        return str(current)
+    st.session_state[state_key] = default
+    return default
+
+
 def format_number(value: float, decimals: int = 0, lang: str = DEFAULT_LANGUAGE) -> str:
     """Format a number with locale-appropriate thousands and decimal separators."""
     resolved = resolve_language(lang)
@@ -57,18 +70,50 @@ def format_tl(amount: float, lang: str = DEFAULT_LANGUAGE, decimals: int = 0) ->
     return f"{format_number(amount, decimals=decimals, lang=lang)} TL"
 
 
+def format_normalized_weights_summary(
+    norm_weights: Mapping[str, float],
+    criteria: Sequence[str],
+    lang: str = DEFAULT_LANGUAGE,
+) -> str:
+    """Format normalized criterion percentages cleanly without double '%' artifacts."""
+    resolved = resolve_language(lang)
+    parts: list[str] = []
+    for crit in criteria:
+        pct = format_number(float(norm_weights[crit]) * 100.0, decimals=0, lang=resolved)
+        parts.append(f"%{pct}" if resolved == "tr" else f"{pct}%")
+    return " · ".join(parts)
+
+
 def inject_custom_css() -> None:
-    """Apply clean zero-sidebar split-screen corporate geospatial analytics styling."""
+    """Apply corporate typography, slider styling, click-safe header, and equal-height KPIs."""
     st.markdown(
         """
         <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap');
+
+        /* Global body & control typography */
+        html, body, [class*="css"], .stApp, p, label, span, div, button, input, select {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        }
+        h1, h2, h3, .topbar-title, [data-testid="stMetricValue"] {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+        }
+
         /* Hide sidebar & collapsed toggle completely */
         section[data-testid="stSidebar"],
         [data-testid="collapsedControl"],
         [data-testid="stSidebarCollapsedControl"] {
             display: none !important;
         }
-        /* Reduce top Streamlit chrome clutter */
+
+        /* Prevent Streamlit's top system header from intercepting top-right clicks */
+        header[data-testid="stHeader"] {
+            background: transparent !important;
+            pointer-events: none !important;
+        }
+        header[data-testid="stHeader"] button {
+            pointer-events: auto !important;
+        }
         #MainMenu,
         footer,
         .stDeployButton,
@@ -76,18 +121,16 @@ def inject_custom_css() -> None:
             visibility: hidden !important;
             display: none !important;
         }
-        header[data-testid="stHeader"] {
-            height: 0.4rem;
-            background: transparent;
-        }
+
         .block-container {
-            padding-top: 1.15rem !important;
+            padding-top: 2.2rem !important;
             padding-bottom: 1.5rem !important;
             max-width: 1460px;
         }
+
         /* Clean typographic top bar */
         .topbar-title {
-            font-size: 1.55rem;
+            font-size: 1.6rem;
             font-weight: 700;
             letter-spacing: -0.02em;
             color: #0F2942;
@@ -97,30 +140,152 @@ def inject_custom_css() -> None:
         .topbar-subtitle {
             font-size: 0.88rem;
             color: #475569;
-            margin: 0.15rem 0 0 0;
+            margin: 0.2rem 0 0 0;
             line-height: 1.35;
         }
-        /* White bordered cards and KPI metrics */
+
+        /* Align top-bar Methodology popover button and TR|EN pill to 38px */
+        [data-testid="stPopover"] > button {
+            height: 38px !important;
+            min-height: 38px !important;
+            padding: 0 0.9rem !important;
+            border-radius: 0.5rem !important;
+            border: 1px solid #CBD5E1 !important;
+            background-color: #FFFFFF !important;
+            color: #0F2942 !important;
+            font-weight: 500 !important;
+            font-size: 0.86rem !important;
+        }
+        [data-testid="stPopover"] > button:hover {
+            border-color: #0D9488 !important;
+            color: #0D9488 !important;
+        }
+        [data-testid="stSegmentedControl"] {
+            min-height: 38px !important;
+            display: flex;
+            align-items: center;
+        }
+        [data-testid="stSegmentedControl"] [role="radiogroup"] {
+            min-height: 38px !important;
+            border-radius: 0.5rem !important;
+            background-color: #E2E8F0 !important;
+            padding: 2px !important;
+        }
+        [data-testid="stSegmentedControl"] button {
+            height: 34px !important;
+            min-height: 34px !important;
+            font-weight: 600 !important;
+            font-size: 0.82rem !important;
+            border-radius: 0.4rem !important;
+        }
+
+        /* White bordered cards */
         [data-testid="stVerticalBlockBorderWrapper"] {
             background-color: #FFFFFF;
             border-color: #E2E8F0 !important;
             border-radius: 0.65rem;
         }
+
+        /* Equal-height KPI cards across all 3 tabs + tabular figures */
         [data-testid="stMetric"] {
             background-color: #FFFFFF;
             border: 1px solid #E2E8F0;
             border-radius: 0.65rem;
-            padding: 0.7rem 0.9rem;
+            padding: 0.75rem 0.95rem;
+            min-height: 112px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
         }
         [data-testid="stMetricLabel"] {
             color: #475569 !important;
             font-size: 0.80rem !important;
+            font-weight: 500 !important;
+        }
+        [data-testid="stMetricLabel"] p,
+        [data-testid="stMetricLabel"] div {
+            white-space: normal !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+            line-height: 1.25 !important;
         }
         [data-testid="stMetricValue"] {
             color: #0F2942 !important;
-            font-size: 1.35rem !important;
+            font-size: 1.38rem !important;
             font-weight: 700 !important;
+            font-variant-numeric: tabular-nums !important;
+            line-height: 1.2 !important;
         }
+        [data-testid="stMetricDelta"] {
+            color: #64748B !important;
+            font-size: 0.78rem !important;
+            font-variant-numeric: tabular-nums !important;
+        }
+        [data-testid="stMetricDelta"] svg {
+            display: none !important;
+        }
+        [data-testid="stDataFrame"] {
+            font-variant-numeric: tabular-nums !important;
+        }
+
+        /* Compact AHP Consistency status strip */
+        .cr-status-strip {
+            background-color: #F8FAFC;
+            border: 1px solid #E2E8F0;
+            border-left: 4px solid #0D9488;
+            border-radius: 0.5rem;
+            padding: 0.55rem 0.75rem;
+            margin-top: 0.35rem;
+        }
+        .cr-status-strip.cr-warn {
+            border-left-color: #D97706;
+        }
+        .cr-strip-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.83rem;
+            font-weight: 600;
+            color: #0F2942;
+            font-variant-numeric: tabular-nums;
+        }
+        .cr-strip-badge {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: #0D9488;
+        }
+        .cr-status-strip.cr-warn .cr-strip-badge {
+            color: #B45309;
+        }
+        .cr-strip-sub {
+            font-size: 0.76rem;
+            color: #64748B;
+            margin-top: 0.2rem;
+            font-variant-numeric: tabular-nums;
+            white-space: normal;
+        }
+
+        /* Modern sliders */
+        [data-testid="stSlider"] [data-baseweb="slider"] > div > div {
+            height: 6px !important;
+            border-radius: 999px !important;
+            background-color: #E2E8F0 !important;
+        }
+        [data-testid="stSlider"] [data-baseweb="slider"] > div > div > div {
+            height: 6px !important;
+            border-radius: 999px !important;
+            background-color: #0D9488 !important;
+        }
+        [data-testid="stSlider"] [role="slider"] {
+            width: 16px !important;
+            height: 16px !important;
+            background-color: #FFFFFF !important;
+            border: 2px solid #0D9488 !important;
+            border-radius: 50% !important;
+            box-shadow: 0 1px 4px rgba(15, 41, 66, 0.22) !important;
+        }
+
         /* Crisp tab bar */
         .stTabs [data-baseweb="tab-list"] {
             gap: 1.25rem;
@@ -142,7 +307,7 @@ def inject_custom_css() -> None:
 
 
 def render_kpi_row(items: Sequence[dict[str, Any]], columns_per_row: int = 4) -> None:
-    """Render bordered KPI metric cards with optional ⓘ help tooltips."""
+    """Render equal-height bordered KPI metric cards with optional ⓘ tooltips."""
     if not items:
         return
     cols_n = max(1, min(int(columns_per_row), len(items)))
@@ -156,6 +321,7 @@ def render_kpi_row(items: Sequence[dict[str, Any]], columns_per_row: int = 4) ->
                     value=str(item["value"]),
                     delta=item.get("delta"),
                     delta_color=item.get("delta_color", "off"),
+                    delta_arrow=item.get("delta_arrow", "off"),
                     help=item.get("help"),
                     border=True,
                 )

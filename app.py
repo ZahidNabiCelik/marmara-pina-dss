@@ -1,18 +1,22 @@
-"""Marmara Blue-DSS: Zero-Sidebar Split-Screen Geospatial Decision Support System."""
+"""Marmara Pina DSS: Zero-Sidebar Split-Screen Geospatial Decision Support System."""
 
 from __future__ import annotations
 
 import streamlit as st
 
 from src.data.loader import LoadedDataset, load_all_data
-from src.ui.components import inject_custom_css, render_methodology_popover
+from src.ui.components import (
+    inject_custom_css,
+    render_methodology_popover,
+    sanitize_canonical_state,
+)
 from src.ui.i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, resolve_language, t
 from src.ui.tab_mcdm import render_mcdm_tab
 from src.ui.tab_mooring import render_mooring_tab
 from src.ui.tab_portfolio import render_portfolio_tab
 
 st.set_page_config(
-    page_title="Marmara Blue-DSS",
+    page_title="Marmara Pina DSS",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
@@ -24,9 +28,19 @@ def load_cached_dataset() -> LoadedDataset:
     return load_all_data(auto_generate=True)
 
 
+def _on_lang_change() -> None:
+    """Sync canonical active_lang and prevent None when clicking the active pill."""
+    selected = st.session_state.get("lang_selector")
+    if selected in SUPPORTED_LANGUAGES:
+        st.session_state["active_lang"] = str(selected)
+    else:
+        fallback = sanitize_canonical_state("active_lang", SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE)
+        st.session_state["lang_selector"] = fallback
+
+
 def _render_top_bar(dataset: LoadedDataset) -> str:
-    """Render the logo-less single-row header bar with Methodology popover and TR/EN selector."""
-    current_lang = resolve_language(st.session_state.get("lang_selector", DEFAULT_LANGUAGE))
+    """Render the logo-less single-row top bar with Methodology popover and TR | EN pill."""
+    active_lang = sanitize_canonical_state("active_lang", SUPPORTED_LANGUAGES, DEFAULT_LANGUAGE)
     dataset_summary = {
         "stations": len(dataset.stations),
         "candidates": len(dataset.mooring_candidates),
@@ -34,18 +48,24 @@ def _render_top_bar(dataset: LoadedDataset) -> str:
         "total_pinna": int(dataset.stations["pinna_count"].sum()),
     }
 
-    title_col, meth_col, lang_col = st.columns([6.8, 2.0, 1.2], vertical_alignment="center")
+    title_col, meth_col, lang_col = st.columns([6.6, 2.0, 1.4], vertical_alignment="center")
 
     with lang_col:
-        selected_lang = st.selectbox(
-            t("topbar_lang_label", current_lang),
+        selected = st.segmented_control(
+            t("topbar_lang_label", active_lang),
             options=list(SUPPORTED_LANGUAGES),
-            index=0,
+            default=active_lang,
+            selection_mode="single",
             format_func=lambda code: str(code).upper(),
             key="lang_selector",
             label_visibility="collapsed",
+            on_change=_on_lang_change,
+            width="stretch",
         )
-    lang = resolve_language(selected_lang)
+
+    if selected in SUPPORTED_LANGUAGES:
+        st.session_state["active_lang"] = str(selected)
+    lang = resolve_language(st.session_state.get("active_lang", DEFAULT_LANGUAGE))
 
     with title_col:
         st.markdown(
@@ -63,7 +83,7 @@ def _render_top_bar(dataset: LoadedDataset) -> str:
 
 
 def main() -> None:
-    """Run the zero-sidebar 3-module Marmara Blue-DSS Streamlit application."""
+    """Run the zero-sidebar 3-module Marmara Pina DSS Streamlit application."""
     inject_custom_css()
     dataset = load_cached_dataset()
     lang = _render_top_bar(dataset)

@@ -1,4 +1,4 @@
-"""Tests for centralized i18n parity, UI builders, zero-sidebar layout, and AppTest."""
+"""Tests for centralized i18n parity, branding, canonical state, maps, and AppTest."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import warnings
 from pathlib import Path
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
 
 from src.config import (
@@ -33,8 +34,10 @@ from src.models.portfolio import (
 from src.ui.components import (
     build_scientific_constants_dataframe,
     build_unit_cost_dataframe,
+    format_normalized_weights_summary,
     format_number,
     format_tl,
+    sanitize_canonical_state,
 )
 from src.ui.i18n import (
     DEFAULT_LANGUAGE,
@@ -75,10 +78,11 @@ def test_i18n_tr_en_key_parity_and_non_empty() -> None:
     assert tr_keys == en_keys, f"Mismatched i18n keys: tr-en={tr_keys - en_keys}, en-tr={en_keys - tr_keys}"
 
     for lang in SUPPORTED_LANGUAGES:
+        assert TRANSLATIONS[lang]["app_title"] == "Marmara Pina DSS"
         for key, value in TRANSLATIONS[lang].items():
             assert isinstance(value, str) and value.strip(), f"Empty translation for {lang}.{key}"
 
-    assert t("app_title", "unknown_lang") == TRANSLATIONS["tr"]["app_title"]
+    assert t("app_title", "unknown_lang") == "Marmara Pina DSS"
     with pytest.raises(KeyError):
         t("non_existent_translation_key", "tr")
 
@@ -111,11 +115,24 @@ def test_i18n_domain_helpers_cover_all_enums() -> None:
 
 
 def test_formatters_and_methodology_tables() -> None:
-    """Currency/number formatting and methodology tables respect TR/EN and TL rules."""
+    """Currency/number formatting, normalized summary, and methodology tables are clean."""
     assert format_tl(1_250_000, "tr") == "1.250.000 TL"
     assert format_tl(1_250_000, "en") == "1,250,000 TL"
     assert format_number(54.75, decimals=2, lang="tr") == "54,75"
     assert format_number(54.75, decimals=2, lang="en") == "54.75"
+
+    weights = {
+        "habitat_area_continuity": 0.34,
+        "juvenile_ratio": 0.20,
+        "blue_carbon": 0.17,
+        "anchoring_pressure": 0.29,
+    }
+    tr_summary = format_normalized_weights_summary(weights, CRITERIA_ORDER, "tr")
+    en_summary = format_normalized_weights_summary(weights, CRITERIA_ORDER, "en")
+    assert tr_summary == "%34 · %20 · %17 · %29"
+    assert en_summary == "34% · 20% · 17% · 29%"
+    assert "%%" not in t("mcdm_norm_weight", "en", summary=en_summary)
+    assert "%" not in t("mcdm_norm_weight", "tr", summary=tr_summary).replace(tr_summary, "")
 
     for lang in SUPPORTED_LANGUAGES:
         unit_df = build_unit_cost_dataframe(lang)
@@ -124,12 +141,23 @@ def test_formatters_and_methodology_tables() -> None:
         assert len(sci_df) == 5
 
 
-def test_zero_sidebar_architecture_in_ui_sources() -> None:
-    """Ensure st.sidebar is never used in app.py or src/ui/*.py."""
+def test_zero_sidebar_and_branding_in_ui_sources() -> None:
+    """Ensure st.sidebar and legacy Marmara Blue-DSS strings do not exist in UI sources."""
     ui_files = [PROJECT_ROOT / "app.py", *(PROJECT_ROOT / "src" / "ui").glob("*.py")]
     for path in ui_files:
         text = path.read_text(encoding="utf-8")
         assert "st.sidebar" not in text, f"Forbidden st.sidebar reference found in {path}"
+        assert "Marmara Blue-DSS" not in text, f"Legacy branding found in {path}"
+
+
+def test_sanitize_canonical_state_resets_translated_values() -> None:
+    """Invalid or translated values in session_state reset cleanly to canonical defaults."""
+    key = "_test_canonical_key"
+    st.session_state[key] = "Dengeli Koruma"
+    resolved = sanitize_canonical_state(key, list(AHP_PRESETS.keys()), "balanced")
+    assert resolved == "balanced"
+    assert st.session_state[key] == "balanced"
+    del st.session_state[key]
 
 
 def test_folium_maps_render_without_warnings() -> None:
@@ -200,29 +228,55 @@ def test_plotly_builders_and_pareto_hover_no_placeholder_lambda() -> None:
     assert len(fig_reg.data) == 1
 
 
-def test_streamlit_apptest_smoke_tr_and_en_switch() -> None:
-    """Zero-sidebar AppTest runs cleanly in default TR and switches via top-bar lang_selector."""
+def test_streamlit_apptest_lang_switch_and_cross_tab_regressions() -> None:
+    """Verify TR/EN pill switching, None-guard, and cross-tab interactions in EN without KeyError."""
     app_path = PROJECT_ROOT / "app.py"
     at = AppTest.from_file(app_path, default_timeout=45)
     at.run()
     assert not at.exception, f"AppTest failed in default TR mode: {at.exception}"
 
-    assert len(at.sidebar) == 0, "Expected zero sidebar elements in zero-sidebar layout."
-    assert at.selectbox(key="lang_selector").value == "tr"
-    tr_tab_labels = {tab.label for tab in at.tabs}
-    assert {
-        "Koruma Önceliği",
-        "Mapa-Şamandıra Yerleşimi",
-        "Restorasyon Portföyü",
-    }.issubset(tr_tab_labels)
-
-    # Switch top-bar language selector to English and re-run
-    at.selectbox(key="lang_selector").set_value("en").run()
-    assert not at.exception, f"AppTest failed after switching to EN: {at.exception}"
     assert len(at.sidebar) == 0
-    en_tab_labels = {tab.label for tab in at.tabs}
-    assert {
-        "Conservation Priority",
-        "Eco-Mooring Placement",
-        "Restoration Portfolio",
-    }.issubset(en_tab_labels)
+    assert at.segmented_control(key="lang_selector").value == "tr"
+    assert {"Koruma Önceliği", "Mapa-Şamandıra Yerleşimi", "Restorasyon Portföyü"}.issubset(
+        {tab.label for tab in at.tabs}
+    )
+
+    # 1. Switch TR -> EN via pill and verify re-clicking active pill (None) preserves 'en'
+    at.segmented_control(key="lang_selector").set_value("en").run()
+    assert not at.exception, f"Failed switching TR -> EN: {at.exception}"
+    assert {"Conservation Priority", "Eco-Mooring Placement", "Restoration Portfolio"}.issubset(
+        {tab.label for tab in at.tabs}
+    )
+
+    at.segmented_control(key="lang_selector").set_value(None).run()
+    assert not at.exception, f"Active language pill click returned None error: {at.exception}"
+    assert at.session_state["active_lang"] == "en"
+    assert at.segmented_control(key="lang_selector").value == "en"
+
+    # 2. Tab 1 in EN: change AHP scenario & sensitivity criterion inside Weight Sensitivity sub-tab
+    at.selectbox(key="mcdm_preset_en").set_value("urgent_threat").run()
+    assert not at.exception, f"Failed AHP preset change in EN: {at.exception}"
+    assert at.session_state["mcdm_preset_code"] == "urgent_threat"
+
+    at.segmented_control(key="mcdm_sensitivity_target_en").set_value("anchoring_pressure").run()
+    assert not at.exception, f"Failed sensitivity criterion change in EN: {at.exception}"
+    assert at.session_state["mcdm_sensitivity_criterion_code"] == "anchoring_pressure"
+
+    # 3. Tab 2 in EN: change Demand Weight Mode (previously crashed with AHP_PRESETS KeyError)
+    at.selectbox(key="mooring_weight_mode_en").set_value("mcdm_priority").run()
+    assert not at.exception, f"Failed Demand Weight Mode change in EN: {at.exception}"
+    assert at.session_state["mooring_weight_mode_code"] == "mcdm_priority"
+
+    # 4. Tab 3 in EN: toggle Prerequisites and Single Package per Region & Type
+    at.toggle(key="portfolio_enforce_prereq").set_value(False).run()
+    assert not at.exception, f"Failed toggling Prerequisites in EN: {at.exception}"
+
+    at.toggle(key="portfolio_enforce_excl").set_value(False).run()
+    assert not at.exception, f"Failed toggling Region-Type Exclusivity in EN: {at.exception}"
+
+    # 5. Switch EN -> TR and verify canonical state survives cleanly without KeyError
+    at.segmented_control(key="lang_selector").set_value("tr").run()
+    assert not at.exception, f"Failed switching EN -> TR: {at.exception}"
+    assert at.session_state["mcdm_preset_code"] == "urgent_threat"
+    assert at.session_state["mcdm_sensitivity_criterion_code"] == "anchoring_pressure"
+    assert at.session_state["mooring_weight_mode_code"] == "mcdm_priority"
