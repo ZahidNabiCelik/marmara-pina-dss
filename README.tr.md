@@ -36,7 +36,7 @@ Tüm mekânsal hesaplamalar, bulut ortamında ağır GDAL/pyproj bağımlılıkl
 
 ## 3 Modülün Teknik ve Matematiksel Özeti
 
-### Modül 1 — Koruma Önceliği (`src/models/mcdm.py`)
+### Modül 1 - Koruma Önceliği (`src/models/mcdm.py`)
 
 32 kıyı izleme istasyonunu dört ana ölçüt ($j \in \{1,2,3,4\}$) üzerinden puanlar:
 
@@ -70,7 +70,7 @@ Modül 1 ayrıca seçilen kriter için $w \in [0.05, 0.65]$ aralığında **Ağ�
 
 ---
 
-### Modül 2 — Mapa-Şamandıra (Eco-Mooring) Yerleşimi (`src/models/eco_mooring.py`)
+### Modül 2 - Mapa-Şamandıra (Eco-Mooring) Yerleşimi (`src/models/eco_mooring.py`)
 
 İkili minimum salınım mesafesi çatışma kısıtlarını ($d_{\min}$) içeren bir **Maksimum Kapsama Yerleşim Problemi (MCLP)** modelini **PuLP / COIN-OR CBC** ile kesin optimalliğe (`gapRel = 0.0`) çözer.
 
@@ -94,9 +94,9 @@ Küçük ikincil maliyet cezası $\varepsilon_{\text{maliyet}} = (10^{-4} \min_{
 
 ---
 
-### Modül 3 — Koruma ve Restorasyon Portföyü (`src/models/portfolio.py`)
+### Modül 3 - Koruma ve Restorasyon Portföyü (`src/models/portfolio.py`)
 
-9 Marmara bölgesine ve 4 müdahale türüne (`eco_mooring`, `monitoring`, `seagrass_restoration`, `awareness` — `standard` ve `expanded` ölçeklerinde) yayılan 41 müdahale paketi ($P$) üzerinde **Çok Amaçlı 0–1 Knapsack** problemini çözer.
+9 Marmara bölgesine ve 4 müdahale türüne (`eco_mooring`, `monitoring`, `seagrass_restoration`, `awareness` - `standard` ve `expanded` ölçeklerinde) yayılan 41 müdahale paketi ($P$) üzerinde **Çok Amaçlı 0–1 Knapsack** problemini çözer.
 
 - **Karar Değişkenleri:** $z_p \in \{0, 1\}$ ($p \in P$ paketinin seçilmesi).
 - **Amaç Fonksiyonları:**
@@ -118,15 +118,15 @@ z_p &\in \{0, 1\} & \forall p \in P & &
 
 ## Uygulama Ekran Görüntüleri
 
-### Modül 1 — Koruma Önceliği (`TR` Görünümü, Dengeli AHP Senaryosu)
+### Modül 1 - Koruma Önceliği (`TR` Görünümü, Dengeli AHP Senaryosu)
 ![Modül 1: Koruma Önceliği](docs/images/01_koruma_onceligi.png)
 *32 Marmara izleme istasyonunun 4 koruma sınıfına dağılımı (`CR = 0,0225 < 0,10`), etkileşimli Folium OpenStreetMap/Esri Uydu haritası, 4-kadran ekolojik değer × baskı analizi ve ağırlık duyarlılığı.*
 
-### Modül 2 — Mapa-Şamandıra Yerleşimi (`EN` Görünümü, Varsayılan 3.000.000 TL Bütçe)
+### Modül 2 - Mapa-Şamandıra Yerleşimi (`EN` Görünümü, Varsayılan 3.000.000 TL Bütçe)
 ![Modül 2: Eco-Mooring Yerleşimi](docs/images/02_eco_mooring_placement.png)
 *13 şamandıranın (`K_max = 15`, %99,8 bütçe kullanımı, 28 tekne kapasitesi) 1.453 Pinna nobilis bireyini (toplamın %44,8'i) ve 79.552 m³/yıl filtrasyon kapasitesini 32 adet d_min = 80 m çatışma kısıtına uyarak koruyan optimum yerleşim çözümü.*
 
-### Modül 3 — Restorasyon Portföyü ve Pareto Sınırı (`EN` Görünümü, 8.000.000 TL Bütçe)
+### Modül 3 - Restorasyon Portföyü ve Pareto Sınırı (`EN` Görünümü, 8.000.000 TL Bütçe)
 ![Modül 3: Restorasyon Portföyü ve Pareto Sınırı](docs/images/03_restoration_portfolio_pareto.png)
 *Baskın olmayan gerçek ε-kısıt Pareto sınırı (Korunan Pina vs. Mavi Karbon tCO₂/yıl) ve λ_pinna = 0,50 ağırlığı ile seçilen aktif portföy (4 bölgede 11 paket, 7.972.000 TL, 1.468 korunan pina, 62,69 tCO₂/yıl).*
 
@@ -149,7 +149,7 @@ z_p &\in \{0, 1\} & \forall p \in P & &
 | Maksimum antropojenik ölüm riski | **`%30`** (`0,30`) | Risk ağırlıklı MCLP talebinde kullanılan yıllık üst ölüm riski sınırı |
 | Mavi karbon tutma oranları | `5,5` (*P. oceanica*), `4,2` (karışık), `2,8` (*C. nodosa*), `0,05` (çıplak kum) | Baskın habitat türüne göre yıllık tutulum ($\text{tCO}_2/\text{ha}/\text{yıl}$) |
 
-### Birim Maliyet Varsayımları (`UNIT_COST_ASSUMPTIONS` — `src/config.py`)
+### Birim Maliyet Varsayımları (`UNIT_COST_ASSUMPTIONS` - `src/config.py`)
 
 Tüm optimizasyon modelleri hesaplamaları doğrudan **Türk Lirası (TL)** üzerinden yürütür. Uluslararası okuyucular için gösterilen yaklaşık Euro karşılıkları **Aralık 2026 yaklaşık referans kuru (`1 € ≈ 55,5 TL`)** üzerinden hesaplanmıştır.
 
