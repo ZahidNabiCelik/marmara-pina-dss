@@ -219,10 +219,10 @@ def build_mooring_map(
         folium.Circle(
             location=[lat, lon],
             radius=radius_m,
-            color="#0B6E8F",
+            color="#0D9488",
             weight=1.8,
             fill=True,
-            fill_color="#38BDF8",
+            fill_color="#2DD4BF",
             fill_opacity=0.20,
             tooltip=f"{cid} · R = {format_number(radius_m, 0, lang)} m",
         ).add_to(circles_layer)
@@ -307,8 +307,8 @@ def build_mooring_map(
     unselected_layer.add_to(fmap)
 
     legend_entries = [
-        ("#0B6E8F", t("map_legend_selected_buoy", lang)),
-        ("#38BDF8", t("map_legend_coverage_zone", lang)),
+        ("#0F4C81", t("map_legend_selected_buoy", lang)),
+        ("#2DD4BF", t("map_legend_coverage_zone", lang)),
         ("#16A34A", t("map_legend_covered_station", lang)),
         ("#DC2626", t("map_legend_uncovered_station", lang)),
     ]

@@ -1,16 +1,11 @@
-"""Marmara Blue-DSS: Streamlit Decision Support System entry point."""
+"""Marmara Blue-DSS: Zero-Sidebar Split-Screen Geospatial Decision Support System."""
 
 from __future__ import annotations
 
 import streamlit as st
 
 from src.data.loader import LoadedDataset, load_all_data
-from src.ui.components import (
-    format_number,
-    inject_custom_css,
-    render_methodology_expander,
-    render_synthetic_banner,
-)
+from src.ui.components import inject_custom_css, render_methodology_popover
 from src.ui.i18n import DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, resolve_language, t
 from src.ui.tab_mcdm import render_mcdm_tab
 from src.ui.tab_mooring import render_mooring_tab
@@ -18,9 +13,8 @@ from src.ui.tab_portfolio import render_portfolio_tab
 
 st.set_page_config(
     page_title="Marmara Blue-DSS",
-    page_icon="🐚",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 
@@ -30,62 +24,49 @@ def load_cached_dataset() -> LoadedDataset:
     return load_all_data(auto_generate=True)
 
 
-def _render_sidebar(dataset: LoadedDataset) -> str:
-    """Render sidebar language selector and dataset overview, returning active lang."""
-    with st.sidebar:
-        st.markdown("## 🐚 Marmara Blue-DSS")
-        selected_lang = st.radio(
-            t("sidebar_lang_label", DEFAULT_LANGUAGE),
+def _render_top_bar(dataset: LoadedDataset) -> str:
+    """Render the logo-less single-row header bar with Methodology popover and TR/EN selector."""
+    current_lang = resolve_language(st.session_state.get("lang_selector", DEFAULT_LANGUAGE))
+    dataset_summary = {
+        "stations": len(dataset.stations),
+        "candidates": len(dataset.mooring_candidates),
+        "interventions": len(dataset.interventions),
+        "total_pinna": int(dataset.stations["pinna_count"].sum()),
+    }
+
+    title_col, meth_col, lang_col = st.columns([6.8, 2.0, 1.2], vertical_alignment="center")
+
+    with lang_col:
+        selected_lang = st.selectbox(
+            t("topbar_lang_label", current_lang),
             options=list(SUPPORTED_LANGUAGES),
             index=0,
-            horizontal=True,
-            format_func=lambda code: "🇹🇷 TR" if code == "tr" else "🇬🇧 EN",
-            key="app_language",
+            format_func=lambda code: str(code).upper(),
+            key="lang_selector",
+            label_visibility="collapsed",
         )
-        lang = resolve_language(selected_lang)
-        st.caption(t("sidebar_brand_caption", lang))
-        st.divider()
+    lang = resolve_language(selected_lang)
 
-        st.markdown(f"**{t('sidebar_dataset_header', lang)}**")
-        c1, c2 = st.columns(2)
-        with c1:
-            st.metric(
-                t("sidebar_stations_count", lang),
-                format_number(len(dataset.stations), 0, lang),
-            )
-            st.metric(
-                t("sidebar_interventions_count", lang),
-                format_number(len(dataset.interventions), 0, lang),
-            )
-        with c2:
-            st.metric(
-                t("sidebar_candidates_count", lang),
-                format_number(len(dataset.mooring_candidates), 0, lang),
-            )
-            st.metric(
-                t("sidebar_total_pinna", lang),
-                format_number(int(dataset.stations["pinna_count"].sum()), 0, lang),
-            )
+    with title_col:
+        st.markdown(
+            (
+                f'<div class="topbar-title">{t("app_title", lang)}</div>'
+                f'<p class="topbar-subtitle">{t("app_subtitle", lang)}</p>'
+            ),
+            unsafe_allow_html=True,
+        )
 
-        st.divider()
-        st.markdown(f"**{t('sidebar_scope_header', lang)}**")
-        st.caption(t("sidebar_scope_body", lang))
-        st.markdown(f"**{t('sidebar_workflow_header', lang)}**")
-        st.caption(t("sidebar_workflow_body", lang))
+    with meth_col:
+        render_methodology_popover(dataset_summary=dataset_summary, lang=lang)
 
     return lang
 
 
 def main() -> None:
-    """Run the 3-module Marmara Blue-DSS Streamlit application."""
+    """Run the zero-sidebar 3-module Marmara Blue-DSS Streamlit application."""
     inject_custom_css()
     dataset = load_cached_dataset()
-    lang = _render_sidebar(dataset)
-
-    st.title(f"🌊 {t('app_title', lang)}")
-    st.markdown(t("app_subtitle", lang))
-    render_synthetic_banner(lang)
-    render_methodology_expander(lang)
+    lang = _render_top_bar(dataset)
 
     tab1, tab2, tab3 = st.tabs(
         [

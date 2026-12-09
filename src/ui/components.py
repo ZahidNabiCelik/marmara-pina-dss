@@ -1,8 +1,8 @@
-"""Shared visual palettes, formatters, KPI cards, and methodology panels."""
+"""Shared corporate palettes, formatters, KPI cards, and methodology popover."""
 
 from __future__ import annotations
 
-from typing import Any, Sequence
+from typing import Any, Mapping, Sequence
 
 import pandas as pd
 import streamlit as st
@@ -22,23 +22,23 @@ from src.ui.i18n import (
 )
 
 CONSERVATION_CLASS_COLORS: dict[str, str] = {
-    "critical_intervention": "#C0392B",
-    "absolute_protection": "#0B6E8F",
-    "high_protection": "#2E8B57",
+    "critical_intervention": "#DC2626",
+    "absolute_protection": "#0F4C81",
+    "high_protection": "#0D9488",
     "restoration_priority": "#D97706",
 }
 
 SEAGRASS_COLORS: dict[str, str] = {
-    "posidonia_oceanica": "#1B7F5C",
-    "mixed_seagrass": "#2FA37C",
-    "cymodocea_nodosa": "#76B947",
-    "bare_sand": "#C8B08A",
+    "posidonia_oceanica": "#0D9488",
+    "mixed_seagrass": "#16A34A",
+    "cymodocea_nodosa": "#65A30D",
+    "bare_sand": "#CBD5E1",
 }
 
 INTERVENTION_TYPE_COLORS: dict[str, str] = {
-    "eco_mooring": "#0B6E8F",
-    "seagrass_restoration": "#2E8B57",
-    "monitoring": "#6366F1",
+    "eco_mooring": "#0D9488",
+    "seagrass_restoration": "#16A34A",
+    "monitoring": "#2563EB",
     "awareness": "#D97706",
 }
 
@@ -58,35 +58,82 @@ def format_tl(amount: float, lang: str = DEFAULT_LANGUAGE, decimals: int = 0) ->
 
 
 def inject_custom_css() -> None:
-    """Apply subtle marine-themed styling aligned with .streamlit/config.toml."""
+    """Apply clean zero-sidebar split-screen corporate geospatial analytics styling."""
     st.markdown(
         """
         <style>
-        .marmara-banner {
-            background: linear-gradient(135deg, #E6F4F8 0%, #F2F9FB 100%);
-            border-left: 5px solid #0B6E8F;
-            border-radius: 0.5rem;
-            padding: 0.85rem 1.1rem;
-            margin-bottom: 0.9rem;
-            color: #102A43;
+        /* Hide sidebar & collapsed toggle completely */
+        section[data-testid="stSidebar"],
+        [data-testid="collapsedControl"],
+        [data-testid="stSidebarCollapsedControl"] {
+            display: none !important;
         }
-        .marmara-banner-title {
+        /* Reduce top Streamlit chrome clutter */
+        #MainMenu,
+        footer,
+        .stDeployButton,
+        [data-testid="stAppDeployButton"] {
+            visibility: hidden !important;
+            display: none !important;
+        }
+        header[data-testid="stHeader"] {
+            height: 0.4rem;
+            background: transparent;
+        }
+        .block-container {
+            padding-top: 1.15rem !important;
+            padding-bottom: 1.5rem !important;
+            max-width: 1460px;
+        }
+        /* Clean typographic top bar */
+        .topbar-title {
+            font-size: 1.55rem;
             font-weight: 700;
-            font-size: 0.98rem;
-            color: #0B4F6C;
-            margin-bottom: 0.25rem;
-        }
-        .marmara-banner-body {
-            font-size: 0.88rem;
-            line-height: 1.45;
+            letter-spacing: -0.02em;
+            color: #0F2942;
+            line-height: 1.2;
             margin: 0;
         }
+        .topbar-subtitle {
+            font-size: 0.88rem;
+            color: #475569;
+            margin: 0.15rem 0 0 0;
+            line-height: 1.35;
+        }
+        /* White bordered cards and KPI metrics */
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background-color: #FFFFFF;
+            border-color: #E2E8F0 !important;
+            border-radius: 0.65rem;
+        }
+        [data-testid="stMetric"] {
+            background-color: #FFFFFF;
+            border: 1px solid #E2E8F0;
+            border-radius: 0.65rem;
+            padding: 0.7rem 0.9rem;
+        }
+        [data-testid="stMetricLabel"] {
+            color: #475569 !important;
+            font-size: 0.80rem !important;
+        }
+        [data-testid="stMetricValue"] {
+            color: #0F2942 !important;
+            font-size: 1.35rem !important;
+            font-weight: 700 !important;
+        }
+        /* Crisp tab bar */
         .stTabs [data-baseweb="tab-list"] {
-            gap: 0.5rem;
+            gap: 1.25rem;
+            border-bottom: 1px solid #E2E8F0;
         }
         .stTabs [data-baseweb="tab"] {
             font-weight: 600;
-            padding: 0.45rem 0.95rem;
+            font-size: 0.94rem;
+            color: #475569;
+            padding: 0.55rem 0.25rem;
+        }
+        .stTabs [aria-selected="true"] {
+            color: #0D9488 !important;
         }
         </style>
         """,
@@ -94,23 +141,8 @@ def inject_custom_css() -> None:
     )
 
 
-def render_synthetic_banner(lang: str = DEFAULT_LANGUAGE) -> None:
-    """Render the transparent top disclaimer banner for synthetic calibration."""
-    title = t("banner_title", lang)
-    body = t("banner_body", lang)
-    st.markdown(
-        (
-            '<div class="marmara-banner">'
-            f'<div class="marmara-banner-title">ℹ️ {title}</div>'
-            f'<p class="marmara-banner-body">{body}</p>'
-            "</div>"
-        ),
-        unsafe_allow_html=True,
-    )
-
-
 def render_kpi_row(items: Sequence[dict[str, Any]], columns_per_row: int = 4) -> None:
-    """Render bordered KPI metric cards in responsive rows."""
+    """Render bordered KPI metric cards with optional ⓘ help tooltips."""
     if not items:
         return
     cols_n = max(1, min(int(columns_per_row), len(items)))
@@ -184,10 +216,43 @@ def build_scientific_constants_dataframe(lang: str = DEFAULT_LANGUAGE) -> pd.Dat
     return pd.DataFrame(rows)
 
 
-def render_methodology_expander(lang: str = DEFAULT_LANGUAGE) -> None:
-    """Render the collapsible methodology, scientific parameters, and TL unit-cost box."""
-    with st.expander(t("methodology_expander_title", lang), expanded=False):
-        st.subheader(t("methodology_unit_cost_heading", lang))
+def render_methodology_popover(
+    dataset_summary: Mapping[str, int] | None = None,
+    lang: str = DEFAULT_LANGUAGE,
+) -> None:
+    """Render the top-bar Methodology popover with scientific, synthetic, and TL cost info."""
+    with st.popover(
+        t("topbar_methodology_btn", lang),
+        help=t("topbar_methodology_help", lang),
+        width="stretch",
+    ):
+        st.info(f"**{t('banner_title', lang)}**\n\n{t('banner_body', lang)}")
+
+        if dataset_summary is not None:
+            st.markdown(f"**{t('topbar_dataset_header', lang)}**")
+            render_kpi_row(
+                [
+                    {
+                        "label": t("topbar_stations_count", lang),
+                        "value": format_number(dataset_summary.get("stations", 0), 0, lang),
+                    },
+                    {
+                        "label": t("topbar_candidates_count", lang),
+                        "value": format_number(dataset_summary.get("candidates", 0), 0, lang),
+                    },
+                    {
+                        "label": t("topbar_interventions_count", lang),
+                        "value": format_number(dataset_summary.get("interventions", 0), 0, lang),
+                    },
+                    {
+                        "label": t("topbar_total_pinna", lang),
+                        "value": format_number(dataset_summary.get("total_pinna", 0), 0, lang),
+                    },
+                ],
+                columns_per_row=4,
+            )
+
+        st.markdown(f"**{t('methodology_unit_cost_heading', lang)}**")
         rate_str = format_number(APPROX_EUR_TO_TL, decimals=1, lang=lang)
         st.caption(t("methodology_eur_scale_note", lang, rate=rate_str))
         st.dataframe(
@@ -196,12 +261,12 @@ def render_methodology_expander(lang: str = DEFAULT_LANGUAGE) -> None:
             hide_index=True,
         )
 
-        st.subheader(t("methodology_sci_heading", lang))
+        st.markdown(f"**{t('methodology_sci_heading', lang)}**")
         st.dataframe(
             build_scientific_constants_dataframe(lang),
             width="stretch",
             hide_index=True,
         )
 
-        st.subheader(t("methodology_models_heading", lang))
+        st.markdown(f"**{t('methodology_models_heading', lang)}**")
         st.markdown(t("methodology_models_body", lang))

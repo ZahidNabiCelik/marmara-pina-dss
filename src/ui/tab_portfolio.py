@@ -1,4 +1,4 @@
-"""Module 3 Streamlit tab: Multi-objective Restoration Portfolio & Pareto Frontier."""
+"""Restoration Portfolio tab: 0-1 Knapsack & Pareto frontier with 30/70 split-screen."""
 
 from __future__ import annotations
 
@@ -117,8 +117,8 @@ def build_pareto_figure(
             y=pts["protected_pinna"],
             mode="lines+markers",
             name=t("portfolio_pareto_frontier_trace", lang),
-            line={"color": "#0B6E8F", "width": 2.5},
-            marker={"size": 9, "color": "#0B6E8F", "line": {"width": 1.2, "color": "#FFFFFF"}},
+            line={"color": "#0D9488", "width": 2.5},
+            marker={"size": 9, "color": "#0D9488", "line": {"width": 1.2, "color": "#FFFFFF"}},
             customdata=customdata,
             hovertemplate=(
                 f"<b>{t('col_point_id', lang)} #%{{customdata[0]}}</b><br>"
@@ -165,9 +165,9 @@ def build_pareto_figure(
         title=t("portfolio_pareto_title", lang),
         xaxis_title=t("portfolio_pareto_axis_x", lang),
         yaxis_title=t("portfolio_pareto_axis_y", lang),
-        legend={"orientation": "h", "yanchor": "bottom", "y": -0.22, "xanchor": "center", "x": 0.5},
-        margin={"l": 50, "r": 20, "t": 50, "b": 75},
-        height=440,
+        legend={"orientation": "h", "yanchor": "bottom", "y": -0.20, "xanchor": "center", "x": 0.5},
+        margin={"l": 50, "r": 20, "t": 48, "b": 70},
+        height=470,
         template="plotly_white",
     )
     return fig
@@ -188,7 +188,7 @@ def build_budget_impact_figure(
             y=curve_df["protected_pinna"],
             mode="lines+markers",
             name=t("portfolio_budget_axis_y1", lang),
-            line={"color": "#0B6E8F", "width": 2.5},
+            line={"color": "#0F2942", "width": 2.5},
             marker={"size": 7},
             hovertemplate=(
                 f"{t('portfolio_budget_axis_x', lang)}: %{{x:.2f}} M TL<br>"
@@ -205,7 +205,7 @@ def build_budget_impact_figure(
             y=curve_df["blue_carbon_tco2_yr"],
             mode="lines+markers",
             name=t("portfolio_budget_axis_y2", lang),
-            line={"color": "#2E8B57", "width": 2.5, "dash": "dot"},
+            line={"color": "#0D9488", "width": 2.5, "dash": "dot"},
             marker={"size": 7, "symbol": "diamond"},
             hovertemplate=(
                 f"{t('portfolio_budget_axis_x', lang)}: %{{x:.2f}} M TL<br>"
@@ -233,9 +233,9 @@ def build_budget_impact_figure(
     fig.update_yaxes(title_text=t("portfolio_budget_axis_y2", lang), secondary_y=True)
     fig.update_layout(
         title=t("portfolio_budget_curve_title", lang),
-        legend={"orientation": "h", "yanchor": "bottom", "y": -0.22, "xanchor": "center", "x": 0.5},
-        margin={"l": 50, "r": 50, "t": 50, "b": 75},
-        height=440,
+        legend={"orientation": "h", "yanchor": "bottom", "y": -0.20, "xanchor": "center", "x": 0.5},
+        margin={"l": 50, "r": 50, "t": 48, "b": 70},
+        height=470,
         template="plotly_white",
     )
     return fig
@@ -249,7 +249,7 @@ def build_cost_breakdown_figures(
     type_items = sorted(selected_res.cost_by_type.items(), key=lambda kv: kv[1], reverse=True)
     type_labels = [intervention_type_label(k, lang) for k, _ in type_items]
     type_vals = [float(v) for _, v in type_items]
-    type_colors = [INTERVENTION_TYPE_COLORS.get(k, "#0B6E8F") for k, _ in type_items]
+    type_colors = [INTERVENTION_TYPE_COLORS.get(k, "#0D9488") for k, _ in type_items]
 
     fig_type = go.Figure(
         go.Bar(
@@ -265,7 +265,7 @@ def build_cost_breakdown_figures(
         title=t("portfolio_breakdown_type_title", lang),
         yaxis_title=t("col_cost_tl", lang),
         margin={"l": 48, "r": 16, "t": 48, "b": 55},
-        height=360,
+        height=430,
         template="plotly_white",
     )
 
@@ -278,7 +278,7 @@ def build_cost_breakdown_figures(
             x=reg_vals,
             y=reg_labels,
             orientation="h",
-            marker_color="#0B6E8F",
+            marker_color="#0F4C81",
             text=[format_tl(v, lang) for v in reg_vals],
             textposition="auto",
             hovertemplate="%{y}<br>%{text}<extra></extra>",
@@ -288,7 +288,7 @@ def build_cost_breakdown_figures(
         title=t("portfolio_breakdown_region_title", lang),
         xaxis_title=t("col_cost_tl", lang),
         margin={"l": 120, "r": 20, "t": 48, "b": 48},
-        height=360,
+        height=430,
         template="plotly_white",
     )
     return fig_type, fig_region
@@ -321,13 +321,12 @@ def render_portfolio_tab(
     interventions_df: pd.DataFrame,
     lang: str = DEFAULT_LANGUAGE,
 ) -> None:
-    """Render Module 3 (Portfolio Optimization & Pareto Frontier) tab."""
-    st.subheader(t("portfolio_header", lang))
+    """Render Restoration Portfolio & Pareto in a 30/70 split-screen layout."""
+    ctrl_col, viz_col = st.columns([3, 7], gap="large")
 
-    with st.container(border=True):
-        st.markdown(f"**{t('portfolio_controls_title', lang)}**")
-        c1, c2 = st.columns(2)
-        with c1:
+    with ctrl_col:
+        with st.container(border=True):
+            st.subheader(t("portfolio_controls_title", lang), help=t("portfolio_controls_help", lang))
             budget_tl = float(
                 st.slider(
                     t("portfolio_budget_label", lang),
@@ -337,9 +336,9 @@ def render_portfolio_tab(
                     step=500_000,
                     format="%d TL",
                     key="portfolio_budget_tl",
+                    help=t("portfolio_budget_help", lang),
                 )
             )
-        with c2:
             lambda_pinna = float(
                 st.slider(
                     t("portfolio_lambda_label", lang),
@@ -351,22 +350,20 @@ def render_portfolio_tab(
                     key="portfolio_lambda_pinna",
                 )
             )
-
-        t1, t2 = st.columns(2)
-        with t1:
             enforce_prereq = bool(
                 st.toggle(
                     t("portfolio_prereq_label", lang),
                     value=True,
                     key="portfolio_enforce_prereq",
+                    help=t("portfolio_prereq_help", lang),
                 )
             )
-        with t2:
             enforce_excl = bool(
                 st.toggle(
                     t("portfolio_exclusivity_label", lang),
                     value=True,
                     key="portfolio_enforce_excl",
+                    help=t("portfolio_exclusivity_help", lang),
                 )
             )
 
@@ -392,71 +389,88 @@ def render_portfolio_tab(
         n_steps=10,
     )
 
-    render_kpi_row(
-        [
-            {
-                "label": t("portfolio_kpi_cost", lang),
-                "value": format_tl(selected_res.total_cost_tl, lang),
-                "delta": t(
-                    "portfolio_kpi_cost_sub",
-                    lang,
-                    pct=format_number(selected_res.budget_utilization_pct, 1, lang),
-                    rem=format_tl(selected_res.remaining_budget_tl, lang),
-                ),
-            },
-            {
-                "label": t("portfolio_kpi_pinna", lang),
-                "value": format_number(selected_res.total_protected_pinna, 0, lang),
-                "delta": t(
-                    "portfolio_kpi_pinna_sub",
-                    lang,
-                    filt=format_number(selected_res.saved_filtration_m3_yr, 0, lang),
-                ),
-            },
-            {
-                "label": t("portfolio_kpi_carbon", lang),
-                "value": f"{format_number(selected_res.total_blue_carbon_tco2_yr, 2, lang)} tCO₂/yr",
-                "delta": t(
-                    "portfolio_kpi_carbon_sub",
-                    lang,
-                    score=format_number(selected_res.normalized_carbon_score, 2, lang),
-                ),
-            },
-            {
-                "label": t("portfolio_kpi_packages", lang),
-                "value": f"{selected_res.n_packages} / {selected_res.n_regions_covered}",
-                "delta": t(
-                    "portfolio_kpi_packages_sub",
-                    lang,
-                    score=format_number(selected_res.composite_score, 3, lang),
-                    sec=format_number(selected_res.solve_time_s, 2, lang),
-                ),
-            },
-        ]
-    )
+    with viz_col:
+        render_kpi_row(
+            [
+                {
+                    "label": t("portfolio_kpi_cost", lang),
+                    "value": format_tl(selected_res.total_cost_tl, lang),
+                    "delta": t(
+                        "portfolio_kpi_cost_sub",
+                        lang,
+                        pct=format_number(selected_res.budget_utilization_pct, 1, lang),
+                        rem=format_tl(selected_res.remaining_budget_tl, lang),
+                    ),
+                    "help": t("portfolio_kpi_cost_help", lang),
+                },
+                {
+                    "label": t("portfolio_kpi_pinna", lang),
+                    "value": format_number(selected_res.total_protected_pinna, 0, lang),
+                    "delta": t(
+                        "portfolio_kpi_pinna_sub",
+                        lang,
+                        filt=format_number(selected_res.saved_filtration_m3_yr, 0, lang),
+                    ),
+                    "help": t("portfolio_kpi_pinna_help", lang),
+                },
+                {
+                    "label": t("portfolio_kpi_carbon", lang),
+                    "value": f"{format_number(selected_res.total_blue_carbon_tco2_yr, 2, lang)} tCO₂/yr",
+                    "delta": t(
+                        "portfolio_kpi_carbon_sub",
+                        lang,
+                        score=format_number(selected_res.normalized_carbon_score, 2, lang),
+                    ),
+                    "help": t("portfolio_kpi_carbon_help", lang),
+                },
+                {
+                    "label": t("portfolio_kpi_packages", lang),
+                    "value": f"{selected_res.n_packages} / {selected_res.n_regions_covered}",
+                    "delta": t(
+                        "portfolio_kpi_packages_sub",
+                        lang,
+                        score=format_number(selected_res.composite_score, 3, lang),
+                        sec=format_number(selected_res.solve_time_s, 2, lang),
+                    ),
+                    "help": t("portfolio_kpi_packages_help", lang),
+                },
+            ]
+        )
 
-    chart_l, chart_r = st.columns(2)
-    with chart_l:
-        fig_pareto = build_pareto_figure(pareto_res, selected_res, lang=lang)
-        st.plotly_chart(fig_pareto, width="stretch", key=f"portfolio_pareto_{lang}")
-    with chart_r:
-        fig_curve = build_budget_impact_figure(budget_curve_df, budget_tl, lang=lang)
-        st.plotly_chart(fig_curve, width="stretch", key=f"portfolio_budget_curve_{lang}")
+        with st.container(border=True):
+            view_pareto, view_budget, view_breakdown = st.tabs(
+                [
+                    t("portfolio_view_pareto", lang),
+                    t("portfolio_view_budget", lang),
+                    t("portfolio_view_breakdown", lang),
+                ]
+            )
+            with view_pareto:
+                fig_pareto = build_pareto_figure(pareto_res, selected_res, lang=lang)
+                st.plotly_chart(fig_pareto, width="stretch", key=f"portfolio_pareto_{lang}")
+            with view_budget:
+                fig_curve = build_budget_impact_figure(budget_curve_df, budget_tl, lang=lang)
+                st.plotly_chart(fig_curve, width="stretch", key=f"portfolio_budget_curve_{lang}")
+            with view_breakdown:
+                if selected_res.selected_packages.empty:
+                    st.info(t("portfolio_empty_selection", lang))
+                else:
+                    fig_type, fig_region = build_cost_breakdown_figures(selected_res, lang=lang)
+                    b_left, b_right = st.columns(2)
+                    with b_left:
+                        st.plotly_chart(fig_type, width="stretch", key=f"portfolio_type_bar_{lang}")
+                    with b_right:
+                        st.plotly_chart(fig_region, width="stretch", key=f"portfolio_region_bar_{lang}")
 
-    if selected_res.selected_packages.empty:
-        st.info(t("portfolio_empty_selection", lang))
-        return
-
-    fig_type, fig_region = build_cost_breakdown_figures(selected_res, lang=lang)
-    b_left, b_right = st.columns(2)
-    with b_left:
-        st.plotly_chart(fig_type, width="stretch", key=f"portfolio_type_bar_{lang}")
-    with b_right:
-        st.plotly_chart(fig_region, width="stretch", key=f"portfolio_region_bar_{lang}")
-
-    st.markdown(f"**{t('portfolio_selected_table_title', lang)}**")
-    st.dataframe(
-        _build_selected_packages_table(selected_res.selected_packages, lang),
-        width="stretch",
-        hide_index=True,
-    )
+        with st.expander(
+            t("portfolio_table_expander", lang, n=selected_res.n_packages),
+            expanded=False,
+        ):
+            if selected_res.selected_packages.empty:
+                st.info(t("portfolio_empty_selection", lang))
+            else:
+                st.dataframe(
+                    _build_selected_packages_table(selected_res.selected_packages, lang),
+                    width="stretch",
+                    hide_index=True,
+                )

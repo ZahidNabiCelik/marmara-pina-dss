@@ -1,4 +1,4 @@
-"""Tests for centralized i18n parity, UI visual builders, Folium maps, and AppTest."""
+"""Tests for centralized i18n parity, UI builders, zero-sidebar layout, and AppTest."""
 
 from __future__ import annotations
 
@@ -18,7 +18,13 @@ from src.config import (
 )
 from src.data.loader import load_all_data
 from src.models.eco_mooring import VALID_WEIGHT_MODES, solve_eco_mooring_mclp
-from src.models.mcdm import AHP_PRESETS, CONSERVATION_CLASSES, CRITERIA_ORDER, run_mcdm_analysis
+from src.models.mcdm import (
+    AHP_PRESETS,
+    CONSERVATION_CLASSES,
+    CRITERIA_ORDER,
+    run_mcdm_analysis,
+    run_weight_sensitivity,
+)
 from src.models.portfolio import (
     compute_budget_impact_curve,
     compute_pareto_frontier,
@@ -36,6 +42,7 @@ from src.ui.i18n import (
     TRANSLATIONS,
     ahp_preset_label,
     conservation_class_label,
+    criterion_help,
     criterion_label,
     intervention_type_label,
     region_label,
@@ -54,6 +61,8 @@ from src.ui.tab_portfolio import (
     build_cost_breakdown_figures,
     build_pareto_figure,
 )
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_i18n_tr_en_key_parity_and_non_empty() -> None:
@@ -91,6 +100,7 @@ def test_i18n_domain_helpers_cover_all_enums() -> None:
             assert scale_tier_label(tier, lang)
         for crit in CRITERIA_ORDER:
             assert criterion_label(crit, lang)
+            assert criterion_help(crit, lang)
         for preset in (*AHP_PRESETS.keys(), "custom"):
             assert ahp_preset_label(preset, lang)
         for mode in VALID_WEIGHT_MODES:
@@ -112,6 +122,14 @@ def test_formatters_and_methodology_tables() -> None:
         sci_df = build_scientific_constants_dataframe(lang)
         assert len(unit_df) == len(UNIT_COST_ASSUMPTIONS)
         assert len(sci_df) == 5
+
+
+def test_zero_sidebar_architecture_in_ui_sources() -> None:
+    """Ensure st.sidebar is never used in app.py or src/ui/*.py."""
+    ui_files = [PROJECT_ROOT / "app.py", *(PROJECT_ROOT / "src" / "ui").glob("*.py")]
+    for path in ui_files:
+        text = path.read_text(encoding="utf-8")
+        assert "st.sidebar" not in text, f"Forbidden st.sidebar reference found in {path}"
 
 
 def test_folium_maps_render_without_warnings() -> None:
@@ -150,8 +168,6 @@ def test_plotly_builders_and_pareto_hover_no_placeholder_lambda() -> None:
     fig_quad = build_quadrant_scatter_figure(mcdm_res, lang="tr")
     assert len(fig_quad.data) >= 1
 
-    from src.models.mcdm import run_weight_sensitivity
-
     sens_df = run_weight_sensitivity(ds.stations, target_criterion="anchoring_pressure")
     fig_sens = build_sensitivity_figure(
         sens_df,
@@ -185,25 +201,28 @@ def test_plotly_builders_and_pareto_hover_no_placeholder_lambda() -> None:
 
 
 def test_streamlit_apptest_smoke_tr_and_en_switch() -> None:
-    """Streamlit AppTest runs cleanly in default Turkish and switches to English."""
-    app_path = Path(__file__).resolve().parent.parent / "app.py"
+    """Zero-sidebar AppTest runs cleanly in default TR and switches via top-bar lang_selector."""
+    app_path = PROJECT_ROOT / "app.py"
     at = AppTest.from_file(app_path, default_timeout=45)
     at.run()
     assert not at.exception, f"AppTest failed in default TR mode: {at.exception}"
 
-    assert at.title[0].value.endswith("Marmara Blue-DSS")
-    assert [tab.label for tab in at.tabs] == [
-        t("tab_mcdm", "tr"),
-        t("tab_mooring", "tr"),
-        t("tab_portfolio", "tr"),
-    ]
-    assert at.sidebar.radio(key="app_language").value == "tr"
+    assert len(at.sidebar) == 0, "Expected zero sidebar elements in zero-sidebar layout."
+    assert at.selectbox(key="lang_selector").value == "tr"
+    tr_tab_labels = {tab.label for tab in at.tabs}
+    assert {
+        "Koruma Önceliği",
+        "Mapa-Şamandıra Yerleşimi",
+        "Restorasyon Portföyü",
+    }.issubset(tr_tab_labels)
 
-    # Switch sidebar language radio to English and re-run
-    at.sidebar.radio(key="app_language").set_value("en").run()
+    # Switch top-bar language selector to English and re-run
+    at.selectbox(key="lang_selector").set_value("en").run()
     assert not at.exception, f"AppTest failed after switching to EN: {at.exception}"
-    assert [tab.label for tab in at.tabs] == [
-        t("tab_mcdm", "en"),
-        t("tab_mooring", "en"),
-        t("tab_portfolio", "en"),
-    ]
+    assert len(at.sidebar) == 0
+    en_tab_labels = {tab.label for tab in at.tabs}
+    assert {
+        "Conservation Priority",
+        "Eco-Mooring Placement",
+        "Restoration Portfolio",
+    }.issubset(en_tab_labels)

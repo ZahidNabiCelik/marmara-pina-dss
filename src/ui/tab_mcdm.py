@@ -1,4 +1,4 @@
-"""Module 1 Streamlit tab: AHP + TOPSIS conservation prioritization & sensitivity."""
+"""Conservation Priority tab: AHP + TOPSIS scoring, 30/70 split-screen layout."""
 
 from __future__ import annotations
 
@@ -28,6 +28,7 @@ from src.ui.i18n import (
     DEFAULT_LANGUAGE,
     ahp_preset_label,
     conservation_class_label,
+    criterion_help,
     criterion_label,
     region_label,
     seagrass_label,
@@ -47,9 +48,8 @@ def _cached_mcdm_analysis(
     stations_df: pd.DataFrame,
     weights_items: tuple[tuple[str, float], ...],
 ) -> MCDMResult:
-    """Run and cache Module 1 MCDM scoring for a normalized weight tuple."""
-    weights_dict = dict(weights_items)
-    return run_mcdm_analysis(stations_df, weights=weights_dict)
+    """Run and cache MCDM scoring for a normalized weight tuple."""
+    return run_mcdm_analysis(stations_df, weights=dict(weights_items))
 
 
 @st.cache_data(show_spinner=False)
@@ -124,7 +124,7 @@ def build_quadrant_scatter_figure(
                     "color": CONSERVATION_CLASS_COLORS[cls_code],
                     "size": [max(10.0, min(28.0, 7.0 + float(p) / 9.0)) for p in sub["pinna_count"]],
                     "line": {"width": 1.2, "color": "#FFFFFF"},
-                    "opacity": 0.88,
+                    "opacity": 0.90,
                 },
                 customdata=customdata,
                 hovertemplate=(
@@ -140,11 +140,10 @@ def build_quadrant_scatter_figure(
             )
         )
 
-    fig.add_vline(x=e_mid, line_dash="dot", line_color="#64748B", line_width=1.4)
-    fig.add_vline(x=e_high, line_dash="dash", line_color="#0F172A", line_width=1.5)
-    fig.add_hline(y=p_high, line_dash="dash", line_color="#C0392B", line_width=1.5)
+    fig.add_vline(x=e_mid, line_dash="dot", line_color="#94A3B8", line_width=1.4)
+    fig.add_vline(x=e_high, line_dash="dash", line_color="#0F2942", line_width=1.5)
+    fig.add_hline(y=p_high, line_dash="dash", line_color="#DC2626", line_width=1.5)
 
-    # Quadrant corner annotations
     fig.add_annotation(
         x=0.96, y=0.97, text=t("mcdm_quad_critical", lang), showarrow=False,
         font={"size": 11, "color": CONSERVATION_CLASS_COLORS["critical_intervention"]},
@@ -172,9 +171,9 @@ def build_quadrant_scatter_figure(
         yaxis_title=t("mcdm_axis_pressure", lang),
         xaxis={"range": [0.0, 1.02]},
         yaxis={"range": [0.0, 1.02]},
-        legend={"orientation": "h", "yanchor": "bottom", "y": -0.24, "xanchor": "center", "x": 0.5},
-        margin={"l": 48, "r": 20, "t": 52, "b": 80},
-        height=510,
+        legend={"orientation": "h", "yanchor": "bottom", "y": -0.20, "xanchor": "center", "x": 0.5},
+        margin={"l": 48, "r": 20, "t": 48, "b": 70},
+        height=490,
         template="plotly_white",
     )
     return fig
@@ -219,7 +218,7 @@ def build_sensitivity_figure(
     fig.add_vline(
         x=float(current_weight),
         line_dash="dash",
-        line_color="#0B6E8F",
+        line_color="#0D9488",
         annotation_text=t(
             "mcdm_sensitivity_current_weight",
             lang,
@@ -231,8 +230,8 @@ def build_sensitivity_figure(
         title=t("mcdm_sensitivity_chart_title", lang),
         xaxis_title=f"{t('mcdm_sensitivity_axis_x', lang)} ({criterion_label(target_criterion, lang)})",
         yaxis_title=t("mcdm_sensitivity_axis_y", lang),
-        margin={"l": 48, "r": 20, "t": 50, "b": 48},
-        height=400,
+        margin={"l": 48, "r": 20, "t": 48, "b": 48},
+        height=420,
         template="plotly_white",
     )
     return fig
@@ -266,15 +265,15 @@ def render_mcdm_tab(
     habitats: dict[str, Any],
     lang: str = DEFAULT_LANGUAGE,
 ) -> MCDMResult:
-    """Render Module 1 (AHP + TOPSIS) UI tab and return the current MCDMResult."""
+    """Render Module 1 in a 30/70 split-screen geospatial layout and return MCDMResult."""
     _init_mcdm_session_state()
-    st.subheader(t("mcdm_header", lang))
 
+    ctrl_col, viz_col = st.columns([3, 7], gap="large")
     preset_keys = list(AHP_PRESETS.keys())
-    with st.container(border=True):
-        st.markdown(f"**{t('mcdm_controls_title', lang)}**")
-        ctrl_left, ctrl_right = st.columns([2, 1])
-        with ctrl_left:
+
+    with ctrl_col:
+        with st.container(border=True):
+            st.subheader(t("mcdm_controls_title", lang), help=t("mcdm_controls_help", lang))
             selected_preset = st.selectbox(
                 t("mcdm_preset_label", lang),
                 options=preset_keys,
@@ -283,14 +282,10 @@ def render_mcdm_tab(
                 on_change=_sync_sliders_from_preset,
                 help=t("mcdm_preset_help", lang),
             )
+            preset_ahp = _cached_ahp_preset(str(selected_preset))
 
-        preset_ahp = _cached_ahp_preset(str(selected_preset))
-
-        st.caption(t("mcdm_sliders_caption", lang))
-        slider_cols = st.columns(len(CRITERIA_ORDER))
-        raw_weights: dict[str, float] = {}
-        for col, crit in zip(slider_cols, CRITERIA_ORDER):
-            with col:
+            raw_weights: dict[str, float] = {}
+            for crit in CRITERIA_ORDER:
                 raw_weights[crit] = float(
                     st.slider(
                         criterion_label(crit, lang),
@@ -298,47 +293,64 @@ def render_mcdm_tab(
                         max_value=100.0,
                         step=1.0,
                         key=f"mcdm_slider_{crit}",
+                        help=criterion_help(crit, lang),
                     )
                 )
 
-        total_raw = sum(raw_weights.values())
-        if total_raw <= 0.0:
-            st.warning(t("mcdm_zero_weight_warn", lang))
-            norm_weights = {crit: 1.0 / len(CRITERIA_ORDER) for crit in CRITERIA_ORDER}
-        else:
-            norm_weights = {crit: raw_weights[crit] / total_raw for crit in CRITERIA_ORDER}
+            total_raw = sum(raw_weights.values())
+            if total_raw <= 0.0:
+                st.warning(t("mcdm_zero_weight_warn", lang))
+                norm_weights = {crit: 1.0 / len(CRITERIA_ORDER) for crit in CRITERIA_ORDER}
+            else:
+                norm_weights = {crit: raw_weights[crit] / total_raw for crit in CRITERIA_ORDER}
 
-        for col, crit in zip(slider_cols, CRITERIA_ORDER):
-            with col:
-                st.caption(
-                    t(
-                        "mcdm_norm_weight",
-                        lang,
-                        pct=format_number(norm_weights[crit] * 100.0, 1, lang),
-                    )
-                )
-
-        is_manual = any(
-            abs(norm_weights[c] - preset_ahp.weights[c]) > 0.015 for c in CRITERIA_ORDER
-        )
-        with ctrl_right:
-            badge = (
-                f"✅ {t('mcdm_cr_consistent', lang)}"
-                if preset_ahp.is_consistent
-                else f"⚠️ {t('mcdm_cr_inconsistent', lang)}"
+            norm_summary = " · ".join(
+                f"{format_number(norm_weights[c] * 100.0, 0, lang)}%" for c in CRITERIA_ORDER
             )
-            st.markdown(f"**{t('mcdm_cr_panel_title', lang)}:** {badge}")
+            st.caption(
+                f"{t('mcdm_norm_weight', lang, pct=norm_summary)}",
+                help=t("mcdm_sliders_help", lang),
+            )
+
+            is_manual = any(
+                abs(norm_weights[c] - preset_ahp.weights[c]) > 0.015 for c in CRITERIA_ORDER
+            )
+            status_lbl = (
+                t("mcdm_cr_consistent", lang)
+                if preset_ahp.is_consistent
+                else t("mcdm_cr_inconsistent", lang)
+            )
+            delta_txt = (
+                f"{status_lbl} · {t('mcdm_cr_manual_tag', lang)}"
+                if is_manual
+                else status_lbl
+            )
+            st.metric(
+                label=t("mcdm_cr_label", lang),
+                value=format_number(preset_ahp.cr, 4, lang),
+                delta=delta_txt,
+                delta_color="off",
+                help=t("mcdm_cr_help", lang),
+                border=True,
+            )
             st.caption(
                 t(
                     "mcdm_cr_metrics",
                     lang,
-                    cr=format_number(preset_ahp.cr, 4, lang),
                     ci=format_number(preset_ahp.ci, 4, lang),
                     lmax=format_number(preset_ahp.lambda_max, 4, lang),
                 )
             )
-            if is_manual:
-                st.caption(t("mcdm_cr_manual_note", lang))
+
+            target_crit = str(
+                st.selectbox(
+                    t("mcdm_sensitivity_criterion_label", lang),
+                    options=list(CRITERIA_ORDER),
+                    format_func=lambda code: criterion_label(str(code), lang),
+                    key="mcdm_sensitivity_target",
+                    help=t("mcdm_sensitivity_criterion_help", lang),
+                )
+            )
 
     weights_tuple = tuple((crit, round(norm_weights[crit], 6)) for crit in CRITERIA_ORDER)
     mcdm_res = _cached_mcdm_analysis(stations_df, weights_tuple)
@@ -349,83 +361,85 @@ def render_mcdm_tab(
     total_pinna = int(scored_df["pinna_count"].sum())
     total_carbon = float(scored_df["blue_carbon_tco2_yr"].sum())
 
-    render_kpi_row(
-        [
-            {
-                "label": t("mcdm_kpi_stations", lang),
-                "value": format_number(len(scored_df), 0, lang),
-                "delta": t("mcdm_kpi_stations_sub", lang),
-            },
-            {
-                "label": t("mcdm_kpi_critical", lang),
-                "value": format_number(n_critical, 0, lang),
-                "delta": t("mcdm_kpi_critical_sub", lang),
-            },
-            {
-                "label": t("mcdm_kpi_absolute", lang),
-                "value": format_number(n_absolute, 0, lang),
-                "delta": t("mcdm_kpi_absolute_sub", lang),
-            },
-            {
-                "label": t("mcdm_kpi_pinna_carbon", lang),
-                "value": format_number(total_pinna, 0, lang),
-                "delta": t(
-                    "mcdm_kpi_carbon_sub",
-                    lang,
-                    carbon=format_number(total_carbon, 1, lang),
-                ),
-            },
-        ]
-    )
+    with viz_col:
+        render_kpi_row(
+            [
+                {
+                    "label": t("mcdm_kpi_stations", lang),
+                    "value": format_number(len(scored_df), 0, lang),
+                    "help": t("mcdm_kpi_stations_help", lang),
+                },
+                {
+                    "label": t("mcdm_kpi_critical", lang),
+                    "value": format_number(n_critical, 0, lang),
+                    "help": t("mcdm_kpi_critical_help", lang),
+                },
+                {
+                    "label": t("mcdm_kpi_absolute", lang),
+                    "value": format_number(n_absolute, 0, lang),
+                    "help": t("mcdm_kpi_absolute_help", lang),
+                },
+                {
+                    "label": t("mcdm_kpi_pinna_carbon", lang),
+                    "value": format_number(total_pinna, 0, lang),
+                    "delta": t(
+                        "mcdm_kpi_carbon_sub",
+                        lang,
+                        carbon=format_number(total_carbon, 1, lang),
+                    ),
+                    "help": t("mcdm_kpi_pinna_carbon_help", lang),
+                },
+            ]
+        )
 
-    map_col, chart_col = st.columns([1.05, 1.0])
-    with map_col:
-        st.markdown(f"**{t('mcdm_map_title', lang)}**")
-        fmap = build_mcdm_map(scored_df, habitats=habitats, lang=lang)
-        render_folium_map(fmap, key=f"mcdm_map_{lang}", height=510)
-    with chart_col:
-        st.markdown(f"**{t('mcdm_quadrant_title', lang)}**")
-        fig_quad = build_quadrant_scatter_figure(mcdm_res, lang=lang)
-        st.plotly_chart(fig_quad, width="stretch", key=f"mcdm_quadrant_{lang}")
+        with st.container(border=True):
+            view_map, view_quad, view_sens = st.tabs(
+                [
+                    t("mcdm_view_map", lang),
+                    t("mcdm_view_quadrant", lang),
+                    t("mcdm_view_sensitivity", lang),
+                ]
+            )
+            with view_map:
+                fmap = build_mcdm_map(scored_df, habitats=habitats, lang=lang)
+                render_folium_map(fmap, key=f"mcdm_map_{lang}", height=490)
+            with view_quad:
+                fig_quad = build_quadrant_scatter_figure(mcdm_res, lang=lang)
+                st.plotly_chart(fig_quad, width="stretch", key=f"mcdm_quadrant_{lang}")
+            with view_sens:
+                sens_df = _cached_weight_sensitivity(stations_df, target_crit, weights_tuple)
+                fig_sens = build_sensitivity_figure(
+                    sens_df,
+                    target_criterion=target_crit,
+                    current_weight=norm_weights[target_crit],
+                    lang=lang,
+                )
+                st.plotly_chart(fig_sens, width="stretch", key=f"mcdm_sensitivity_chart_{lang}")
 
-    st.markdown(f"**{t('mcdm_table_title', lang)}**")
-    st.dataframe(
-        _build_localized_ranking_table(scored_df, lang),
-        width="stretch",
-        hide_index=True,
-    )
+                stability_df = compute_rank_stability(sens_df)
+                stability_display = pd.DataFrame(
+                    {
+                        t("col_station_id", lang): stability_df["station_id"],
+                        t("col_station_name", lang): stability_df["station_name"],
+                        t("col_region", lang): [
+                            region_label(str(r), lang) for r in stability_df["region"]
+                        ],
+                        t("col_min_rank", lang): stability_df["min_rank"].astype(int),
+                        t("col_max_rank", lang): stability_df["max_rank"].astype(int),
+                        t("col_rank_range", lang): stability_df["rank_range"].astype(int),
+                        t("col_mean_score", lang): stability_df["mean_score"].round(3),
+                        t("col_score_std", lang): stability_df["score_std"].round(4),
+                        t("col_class_changes", lang): stability_df["n_class_changes"].astype(int),
+                    }
+                )
+                with st.expander(t("mcdm_stability_expander", lang), expanded=False):
+                    st.dataframe(stability_display, width="stretch", hide_index=True)
 
-    st.markdown(f"### {t('mcdm_sensitivity_title', lang)}")
-    target_crit = st.selectbox(
-        t("mcdm_sensitivity_criterion_label", lang),
-        options=list(CRITERIA_ORDER),
-        format_func=lambda code: criterion_label(str(code), lang),
-        key="mcdm_sensitivity_target",
-    )
-    sens_df = _cached_weight_sensitivity(stations_df, str(target_crit), weights_tuple)
-    fig_sens = build_sensitivity_figure(
-        sens_df,
-        target_criterion=str(target_crit),
-        current_weight=norm_weights[str(target_crit)],
-        lang=lang,
-    )
-    st.plotly_chart(fig_sens, width="stretch", key=f"mcdm_sensitivity_chart_{lang}")
-
-    stability_df = compute_rank_stability(sens_df)
-    stability_display = pd.DataFrame(
-        {
-            t("col_station_id", lang): stability_df["station_id"],
-            t("col_station_name", lang): stability_df["station_name"],
-            t("col_region", lang): [region_label(str(r), lang) for r in stability_df["region"]],
-            t("col_min_rank", lang): stability_df["min_rank"].astype(int),
-            t("col_max_rank", lang): stability_df["max_rank"].astype(int),
-            t("col_rank_range", lang): stability_df["rank_range"].astype(int),
-            t("col_mean_score", lang): stability_df["mean_score"].round(3),
-            t("col_score_std", lang): stability_df["score_std"].round(4),
-            t("col_class_changes", lang): stability_df["n_class_changes"].astype(int),
-        }
-    )
-    with st.expander(t("mcdm_stability_table_title", lang), expanded=False):
-        st.dataframe(stability_display, width="stretch", hide_index=True)
+        with st.expander(t("mcdm_table_expander", lang, n=len(scored_df)), expanded=False):
+            st.dataframe(
+                _build_localized_ranking_table(scored_df, lang),
+                width="stretch",
+                hide_index=True,
+            )
 
     return mcdm_res
